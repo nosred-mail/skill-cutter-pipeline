@@ -5,21 +5,23 @@ description: >-
   de cortes de vídeos e lives via Python + FFmpeg + Whisper CUDA + HyperFrames. Use quando o usuário
   pedir para extrair melhores momentos/histórias de um vídeo ou URL, processar um arquivo .md com
   timestamps, produzir cortes em lote (Modo 1: Produção em Lote com banner 3D enrolando e legendas
-  palavra a palavra) ou criar cortes cinematográficos de storytelling (Modo 2: Padrão Híbrido Narrativo
-  com Cold Open, Rewind, Objetivo, HUD Callout, Dissolve, BGM/SFX, Final Abrupto e Thumbnails).
+  palavra a palavra), criar cortes cinematográficos de storytelling em gameplay (Modo 2: Padrão Híbrido
+  Narrativo com Cold Open, Rewind, Objetivo, HUD Callout, Dissolve, BGM/SFX, Final Abrupto e Thumbnails)
+  ou editar cortes de podcasts, entrevistas, IRL e conversas de 60-90s (Modo 3: Padrão Editorial
+  Alto-Contraste com Cold Open Split 50/50, cards P&B sólidos, B-rolls contextuais e callouts minimalistas).
 ---
 
-# Cutter Pipeline (Extração + Edição Lote & Híbrida + SEO)
+# Cutter Pipeline (Extração + 3 Modos de Edição + SEO)
 
 Esta skill é **100% autocontida e compatível com qualquer agente de IA** (Antigravity, Claude Code, Codex, Cursor, Windsurf). Todos os modelos (`face_detection_yunet_2023mar.onnx`), fontes (`Montserrat-ExtraBold.ttf`, `Anton-Regular.ttf`), texturas (`torn_paper_banner_base.png`) e efeitos sonoros residem em `<SKILL_DIR>/assets/`, onde `<SKILL_DIR>` é a pasta que contém este `SKILL.md`.
 
-> **Escopo:** Cobre exclusivamente os fluxos consolidados de **Extração de Momentos/Arcos**, **Modo 1 — Produção em Lote (Geração 1)** e **Modo 2 — Padrão Híbrido Narrativo (Geração 2)**. Se a skill `/hyperframes` estiver instalada no agente atual, consulte-a em conjunto; caso contrário, todas as regras necessárias do contrato HyperFrames estão em [references/hyperframes-e-seo.md](./references/hyperframes-e-seo.md).
+> **Escopo:** Cobre os fluxos consolidados de **Extração de Momentos/Arcos** e **3 Modos de Edição** selecionáveis (**Modo 1 — Produção em Lote**, **Modo 2 — Padrão Híbrido Narrativo** e **Modo 3 — Padrão Editorial Alto-Contraste**). Se a skill `/hyperframes` estiver instalada no agente atual, consulte-a em conjunto; caso contrário, todas as regras necessárias do contrato HyperFrames estão em [references/hyperframes-e-seo.md](./references/hyperframes-e-seo.md).
 
 ---
 
 ## 1. Árvore de Decisão Rápida
 
-Identifique primeiro **o que já existe** e **qual modo de edição** o pedido exige:
+Identifique primeiro **o que já existe** e **qual dos 3 modos de edição** melhor atende ao pedido. **Se o usuário não especificar qual estilo deseja**, pergunte ou sugira claramente a melhor opção entre os 3 modos abaixo antes de editar (ex.: gameplay rápida/lote → Modo 1; história contínua em gameplay → Modo 2; podcast, entrevista, IRL ou conversa 60–90s → Modo 3).
 
 | Situação de Entrada | Ação Inicial | Manual a Ler |
 | :--- | :--- | :--- |
@@ -29,7 +31,8 @@ Identifique primeiro **o que já existe** e **qual modo de edição** o pedido e
 | Modo de Edição | Quando Usar | Manual Obrigatório |
 | :--- | :--- | :--- |
 | **Modo 1 — Produção em Lote (`batch` / `batch-top`)** | Vários cortes diretos de uma live/vídeo (20–65s), corte único rápido com banner 3D enrolando + legendas palavra a palavra, ou compilado estilo `TOP N..1`. | [references/modo-lote.md](./references/modo-lote.md) |
-| **Modo 2 — Padrão Híbrido Narrativo (`hybrid`)** | Corte especial de **storytelling encadeado** (~50–90s, estilo *Corvette Sem Gasolina*) unindo múltiplos trechos da fonte com Cold Open, volta no tempo, promessa (`OBJETIVO`), zoom de HUD, dissolve cômico, punch-in de câmera, BGM/SFX e final abrupto estilo GTA. | [references/modo-hibrido-narrativo.md](./references/modo-hibrido-narrativo.md) |
+| **Modo 2 — Padrão Híbrido Narrativo (`hybrid`)** | Corte especial de **storytelling encadeado em gameplay** (~50–90s, estilo *Corvette Sem Gasolina*) unindo múltiplos trechos da fonte com Cold Open, volta no tempo, promessa (`OBJETIVO`), zoom de HUD, dissolve cômico, punch-in de câmera, BGM/SFX e final abrupto estilo GTA. | [references/modo-hibrido-narrativo.md](./references/modo-hibrido-narrativo.md) |
+| **Modo 3 — Padrão Editorial Alto-Contraste (`editorial`)** | Cortes de **podcasts, entrevistas, IRL e conversas (60–90s)** (estilo *Raul Sena Split Payment*): Cold Open Split 50/50 no Frame 0 sem kicker, câmeras limpas alternadas em 1080p/4K, card editorial P&B sólido (`#0D0E12`, **zero CSS grid**), B-rolls em Split 50/50 ou Tela Cheia em J-cut, callouts SVG minimalistas + número e legendas `#F4EFE6`/`#FFE500`/`#FF3347`. | [references/modo-editorial-conversas.md](./references/modo-editorial-conversas.md) |
 
 ---
 
@@ -56,11 +59,12 @@ O comando `doctor` também retorna `chrome_browser` (para `HYPERFRAMES_BROWSER_P
 
 ### Etapa 1 — Obter ou Extrair os Intervalos
 - **Com `.md` pronto:** rode `python "<SKILL_DIR>/scripts/cutter_pipeline.py" parse-md "<arquivo.md>"`.
-- **A partir de vídeo bruto ou link:** siga [references/extracao-e-formato-md.md](./references/extracao-e-formato-md.md) (`extract` → ler `transcript_lines.txt` + ver `evidence/overview.jpg` → gerar `.md` para Lote ou `SPEC.md` + `story_spec.json` para Híbrido).
+- **A partir de vídeo bruto ou link:** siga [references/extracao-e-formato-md.md](./references/extracao-e-formato-md.md) (`extract` → ler `transcript_lines.txt` + ver `evidence/overview.jpg` → gerar `.md` para Lote, `SPEC.md` + `story_spec.json` para Híbrido, ou `editorial_spec.json` para Editorial).
 
 ### Etapa 2 — Construir o(s) Projeto(s) HyperFrames
 - **Modo 1 (Produção em Lote):** siga [references/modo-lote.md](./references/modo-lote.md) (`cutter_pipeline.py batch ...`).
 - **Modo 2 (Padrão Híbrido Narrativo):** siga [references/modo-hibrido-narrativo.md](./references/modo-hibrido-narrativo.md) (`cutter_pipeline.py hybrid --spec story_spec.json --saida-dir edicao/hf_<slug>`).
+- **Modo 3 (Padrão Editorial Alto-Contraste):** siga [references/modo-editorial-conversas.md](./references/modo-editorial-conversas.md) (`cutter_pipeline.py editorial --spec editorial_spec.json --saida-dir edicao/hf_<slug>`).
 
 ### Etapa 3 — Validar, Inspecionar Visualmente e Renderizar
 Dentro de **cada subpasta gerada** (`edicao/hf_<slug>`), com `HYPERFRAMES_BROWSER_PATH` definido:
@@ -68,12 +72,15 @@ Dentro de **cada subpasta gerada** (`edicao/hf_<slug>`), com `HYPERFRAMES_BROWSE
 2. **Inspeção visual obrigatória de quadros (`snapshot`):**
    - No Modo Lote: `<HF_CLI> snapshot --at 0.5,2.5,5.4,8.5`
    - No Modo Híbrido: `<HF_CLI> snapshot --at <tempos-de-cada-beat>` (gancho, volta no tempo, objetivo, HUD, dissolve, clímax e card final).
-   - **Abra e inspecione os PNGs/JPGs gerados** em `.hyperframes/artifacts/snapshots/` usando sua ferramenta de leitura de imagem para confirmar enquadramento da facecam (sem bordas cortadas), legibilidade e ausência de sobreposições.
-3. **Render final para MP4:**
-   ```bash
-   <HF_CLI> render --quality delivery -o "<pasta-cortes>/<slug>.mp4"
-   ```
+   - No Modo Editorial: `<HF_CLI> snapshot --at <tempos-de-cada-beat>` (cold open split, trocas de câmera, card P&B, split/fullscreen B-roll, callouts minimalistas e fechamento).
+   - **Abra e inspecione os PNGs/JPGs gerados** em `.hyperframes/artifacts/snapshots/` usando sua ferramenta de leitura de imagem para confirmar enquadramento da câmera (sem bordas cortadas), legibilidade e ausência de sobreposições.
+3. **Render final para MP4 (Local ou Nuvem via Google Colab):**
+   - **Local:**
+     ```bash
+     <HF_CLI> render --quality delivery -o "<pasta-cortes>/<slug>.mp4"
+     ```
+   - **Nuvem via Google Colab (opcional, para não pesar no PC local):** siga [references/render-colab.md](./references/render-colab.md) usando o template limpo [templates/colab_cutter_runner.ipynb](./templates/colab_cutter_runner.ipynb) (cada usuário sobe o notebook na **própria conta Google** e monta o **próprio Google Drive**).
    Valide o `.mp4` gerado com `ffprobe` (duração exata, stream H.264 `1080×1920` e stream AAC `48000 Hz`).
 
-### Etapa 4 — Empacotamento Final Obrigatório (`.txt` SEO + Capas Opcionais)
-Para **cada `.mp4` entregue**, gere obrigatoriamente na mesma pasta o arquivo `<slug>.txt` com copy otimizada para **YouTube Shorts**, **Instagram Reels (Framework MATCH + Alt Text)** e **TikTok (Triple Mention)** seguindo as diretrizes e o comando `seo-txt` em [references/hyperframes-e-seo.md](./references/hyperframes-e-seo.md). Se o usuário pedir thumbnails (ou em entregas principais do Modo Híbrido), gere as capas `9:16` e `16:9` com `<SKILL_DIR>/scripts/render_thumbs.mjs`.
+### Etapa 4 — Empacotamento Final Obrigatório (`.txt` SEO + Capas Sob Demanda)
+Para **cada `.mp4` entregue**, gere obrigatoriamente na mesma pasta o arquivo `<slug>.txt` com copy otimizada para **YouTube Shorts**, **Instagram Reels (Framework MATCH + Alt Text)** e **TikTok (Triple Mention)** seguindo as diretrizes e o comando `seo-txt` em [references/hyperframes-e-seo.md](./references/hyperframes-e-seo.md). **Nunca gere thumbnails automaticamente:** só crie os HTMLs e renderize capas (`9:16` / `16:9` com `<SKILL_DIR>/scripts/render_thumbs.mjs`) se o usuário pedir explicitamente.

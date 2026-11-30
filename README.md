@@ -12,14 +12,15 @@ Pense numa **Skill** como um "pacote de poderes" que você instala no seu assist
 
 ---
 
-## Os 2 Modos de Edição
+## Os 3 Modos de Edição
 
-Você pode escolher o estilo do corte dependendo do que quer publicar:
+Você pode escolher o estilo do corte dependendo do tipo de conteúdo que quer publicar:
 
 | Modo | Ideal para... | O que vem no vídeo final |
 | :--- | :--- | :--- |
 | **Modo 1 — Produção em Lote** | Tirar vários cortes rápidos (20s a 65s) de uma live ou criar um compilado **TOP 5..1** | Câmera em cima + conteúdo embaixo, faixa animada estilo papel enrolando no topo, som de papel e legendas palavra por palavra. No estilo TOP, inclui ranking regressivo e cadeados que vão desbloqueando. |
-| **Modo 2 — Estilo História / Cinema (Padrão Híbrido)** | Contar uma história completa (~50s a 90s) juntando vários trechos do vídeo | Abertura impactante (*Cold Open*), efeito de "volta no tempo", meta na tela (`OBJETIVO:`), zoom em detalhes importantes da tela, cortes cômicos em preto e branco, zoom na câmera, trilha de fundo com efeitos sonoros, final abrupto de impacto e **capas (thumbnails `9:16` e `16:9`)**. |
+| **Modo 2 — Estilo História / Cinema (Padrão Híbrido)** | Contar uma história completa (~50s a 90s) juntando vários trechos de gameplay/live | Abertura impactante (*Cold Open*), efeito de "volta no tempo", meta na tela (`OBJETIVO:`), zoom em detalhes importantes da tela, cortes cômicos em preto e branco, zoom na câmera, trilha de fundo com efeitos sonoros, final abrupto de impacto e **capas (thumbnails `9:16` e `16:9`)**. |
+| **Modo 3 — Estilo Podcast / IRL (Editorial Alto-Contraste)** | Cortes de podcasts, entrevistas, IRL e conversas (60s a 90s) | Abertura *Cold Open* dividida 50/50 direto no gancho, alternância limpa de câmeras em tela cheia, card P&B editorial em fundo escuro sólido (`#0D0E12`), B-rolls contextuais em Split ou Tela Cheia, callouts minimalistas de ícone + número, legendas de alto contraste (`#F4EFE6` / `#FFE500` / `#FF3347`) e trilha sutil com efeitos pontuais. |
 
 ---
 
@@ -120,7 +121,10 @@ Depois de instalada, **você não precisa decorar comandos**. Basta abrir seu as
 **2. Criar um vídeo contando uma história cinematográfica (Modo 2 — Híbrido Narrativo):**
 > *"Use a skill `cutter-pipeline` para encontrar a melhor história completa em `live_gravada.mp4` e editar no Padrão Híbrido Narrativo, com efeitos sonoros, thumbnails e arquivos `.txt` de SEO."*
 
-**3. Você já tem um arquivo `.md` com os horários dos cortes:**
+**3. Fazer um corte de podcast, entrevista ou IRL de 60–90s (Modo 3 — Editorial Alto-Contraste):**
+> *"Use a skill `cutter-pipeline` no Padrão Editorial Alto-Contraste para editar o trecho `02:14:15` até `02:15:38` de `https://www.youtube.com/watch?v=...`, com Cold Open Split, B-rolls de contexto, callouts simples e arquivo `.txt` de SEO."*
+
+**4. Você já tem um arquivo `.md` com os horários dos cortes:**
 > *"Use a skill `cutter-pipeline` para ler o arquivo `meus_cortes.md` e renderizar todos os vídeos a partir de `vod.mp4` em Produção em Lote."*
 
 *(Este formato `.md` é 100% compatível com a skill [skill-extrator-de-clips](https://github.com/nosred-mail/skill-extrator-de-clips), caso você já gere seus relatórios por lá!)*
@@ -136,7 +140,8 @@ Para cada corte finalizado, o sistema salva na sua pasta de saída:
   - **YouTube Shorts** (título, descrição e tags)
   - **Instagram Reels** (legenda pensada para busca + *Alt Text* para o algoritmo)
   - **TikTok** (legenda com palavras-chave + hashtags estratégicas)
-- **Thumbnails `.png`** *(no Modo 2 — Híbrido)* — Duas capas prontas: uma vertical (`9:16`) para Reels/Shorts/TikTok e uma horizontal (`16:9`).
+- **Thumbnails `.png`** *(opcional — somente quando você pedir explicitamente)* — Duas capas prontas: uma vertical (`9:16`) para Reels/Shorts/TikTok e uma horizontal (`16:9`).
+- **Render em Nuvem via Google Colab *(opcional)*** — Se não quiser sobrecarregar o seu PC durante a renderização final, suba o template [templates/colab_cutter_runner.ipynb](./templates/colab_cutter_runner.ipynb) para a **sua própria conta do Google Colab** e siga [references/render-colab.md](./references/render-colab.md) (sem nenhum dado pessoal ou credencial salva no repositório).
 
 ---
 
@@ -182,8 +187,9 @@ skill-cutter-pipeline/
 ├── README.md                 # Este guia passo a passo
 ├── LICENSE                   # Licença livre (MIT)
 ├── assets/                   # Arquivos prontos (fontes, banner, detector de rosto e 12 efeitos sonoros)
-├── examples/                 # Modelos prontos de arquivo .md e roteiro narrativo .json
-├── references/               # Manuais detalhados de extração, Modo Lote, Modo Híbrido e SEO
+├── examples/                 # Modelos prontos de arquivo .md, roteiro híbrido e editorial .json
+├── templates/                # Template limpo do Google Colab (colab_cutter_runner.ipynb)
+├── references/               # Manuais detalhados (Extração, Modos 1/2/3, Colab e SEO)
 └── scripts/
     ├── cutter_pipeline.py    # Motor principal (setup, diagnóstico, corte, edição e SEO)
     ├── install_skill.py      # Instalador automático para Antigravity, Claude Code e agentes .agents

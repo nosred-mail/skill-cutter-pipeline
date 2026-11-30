@@ -70,10 +70,10 @@ Dentro de `edicao/hf_<slug>`:
 3. Inspecione todas as imagens geradas: se houver webcam duplicada no fundo, borda colorida vazando ou elemento importante do jogo cortado, ajuste o `game_crop` / `cam_crop` no `story_spec.json`, rode `hybrid` novamente e confira o novo snapshot.
 4. Escreva `edicao/hf_<slug>/REVIEW.md` registrando escolhas narrativas, alternativas descartadas e verificações realizadas.
 
-### Passo 5 — Render Final, Thumbnails (`9:16` e `16:9`) e `.txt` SEO
+### Passo 5 — Render Final e `.txt` SEO (Thumbnails apenas sob demanda)
 1. Renderize o vídeo final:
    `<HF_CLI> render --quality delivery -o "cortes/<origem>/<slug>.mp4"`
-2. Se solicitado (ou para lançamentos completos), crie os templates HTML da capa (`thumb_9x16.html` em `1080×1920` e `thumb_16x9.html` em `1280×720`) destacando **Rosto em Expressão Forte + Objeto de Desejo + Card Visual do Conflito + Headline Curta em Anton (`#FFE500` / `#FFFFFF`)** e renderize ambos em PNG:
+2. **Não gere thumbnails automaticamente:** somente se o usuário pedir explicitamente capas/thumbnails, crie os templates HTML (`thumb_9x16.html` em `1080×1920` e `thumb_16x9.html` em `1280×720`) destacando **Rosto em Expressão Forte + Objeto de Desejo + Card Visual do Conflito + Headline Curta em Anton (`#FFE500` / `#FFFFFF`)** e renderize ambos em PNG:
    ```bash
    node "<SKILL_DIR>/scripts/render_thumbs.mjs" \
      --html9x16 "edicao/hf_<slug>/thumb_9x16.html" --out9x16 "cortes/<origem>/<slug>-thumb-9x16.png" \

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Motor unificado e autocontido do Cutter Pipeline (Geracao 1: Lote | Geracao 2: Hibrido Narrativo).
+"""Motor unificado e autocontido do Cutter Pipeline (Modo 1: Lote | Modo 2: Hibrido Narrativo | Modo 3: Editorial Alto-Contraste).
 
 Projetado para ser portavel entre qualquer agente de IA (Antigravity, Claude Code, Codex, Cursor, Windsurf):
 - Zero dependencia de caminhos externos ocultos (modelo YuNet, fontes, graficos e SFX embutidos em ../assets).
@@ -11,8 +11,10 @@ Projetado para ser portavel entre qualquer agente de IA (Antigravity, Claude Cod
   4. `batch` / `batch-top`: Producao em Lote (Preset Individual com banner 3D enrolando + Preset TOP).
   5. `hybrid`: Padrao Hibrido Narrativo (multi-segmentos, Cold Open, Rewind, Promessa, HUD Callout,
      Joke Dissolve com data-color-grading, BigCam Punch-in, BGM/SFX e Final Abrupto estilo GTA).
-  6. `seo-txt`: geracao padronizada do arquivo `.txt` (YouTube Shorts, Instagram Reels MATCH, TikTok).
-  7. `self-test`: geracao sintetica dos modos `batch` e `hybrid` para validacao no HyperFrames CLI.
+  6. `editorial`: Padrao Editorial Alto-Contraste (podcasts, entrevistas, IRL e conversas 60-90s com
+     Cold Open Split 50/50, cards P&B solidos #0D0E12, B-rolls Split/Fullscreen, callouts SVG e BGM/SFX).
+  7. `seo-txt`: geracao padronizada do arquivo `.txt` (YouTube Shorts, Instagram Reels MATCH, TikTok).
+  8. `self-test`: geracao sintetica dos modos `batch`, `hybrid` e `editorial` para validacao no HyperFrames CLI.
 """
 from __future__ import annotations
 
@@ -2392,6 +2394,8 @@ def construir_projeto_hibrido(spec: dict, proj_dir: Path, limpar_tmp: bool = Tru
 
     shutil.copy2(FONTS_DIR / "Montserrat-ExtraBold.ttf", fonts_out / "Montserrat-ExtraBold.ttf")
     shutil.copy2(FONTS_DIR / "Anton-Regular.ttf", fonts_out / "Anton-Regular.ttf")
+    if (FONTS_DIR / "SegoeUIEmoji.ttf").exists():
+        shutil.copy2(FONTS_DIR / "SegoeUIEmoji.ttf", fonts_out / "SegoeUIEmoji.ttf")
 
     # 1. Resolver video fonte e transcricao
     src_raw = spec["source"]
@@ -2876,7 +2880,7 @@ def construir_projeto_hibrido(spec: dict, proj_dir: Path, limpar_tmp: bool = Tru
             shutil.copy2(origem, dest_audio)
         dur_a, _, _ = medir_midia(dest_audio)
         st = float(item["start"])
-        du = float(item.get("duration", min(dur_a, max(0.2, total_dur - st))))
+        du = min(dur_a, float(item.get("duration", dur_a)), max(0.2, total_dur - st))
         vol = float(item.get("volume", 0.35))
         trk = int(item.get("track", 4))
         fi = f' data-fade-in="{float(item["fade_in"]):.2f}"' if "fade_in" in item else ""
@@ -2957,6 +2961,1742 @@ def construir_projeto_hibrido(spec: dict, proj_dir: Path, limpar_tmp: bool = Tru
 def cmd_hybrid(args: argparse.Namespace) -> None:
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     res = construir_projeto_hibrido(spec, Path(args.saida_dir), limpar_tmp=not args.manter_tmp)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+# =====================================================================
+# 7B. Motor Modo 3 — Padrao Editorial Alto-Contraste (editorial)
+# =====================================================================
+_SVG_ICONS_EDITORIAL: dict[str, list[str]] = {
+    "pix": [
+        '<path d="M12 2L22 12L12 22L2 12L12 2Z" stroke="#FFE500" stroke-width="2.4" stroke-linejoin="round" />',
+        '<path d="M8.5 12H15.5" stroke="#FFE500" stroke-width="2.4" stroke-linecap="round" />',
+    ],
+    "car": [
+        '<path d="M5 16L6.8 10.6C7.1 9.6 8 9 9 9H15C16 9 16.9 9.6 17.2 10.6L19 16" stroke="#FFE500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />',
+        '<rect x="4" y="15" width="16" height="4.5" rx="1.5" stroke="#FFE500" stroke-width="2.4" />',
+        '<circle cx="7.5" cy="19.5" r="1.5" fill="#F4EFE6" />',
+        '<circle cx="16.5" cy="19.5" r="1.5" fill="#F4EFE6" />',
+    ],
+    "bag": [
+        '<path d="M6 8H18L19 20H5L6 8Z" stroke="#FFE500" stroke-width="2.4" stroke-linejoin="round" />',
+        '<path d="M9 8V6C9 4.34 10.34 3 12 3C13.66 3 15 4.34 15 6V8" stroke="#FFE500" stroke-width="2.4" stroke-linecap="round" />',
+    ],
+    "money": [
+        '<rect x="3" y="6" width="18" height="12" rx="2" stroke="#FFE500" stroke-width="2.4" />',
+        '<circle cx="12" cy="12" r="3" stroke="#FFE500" stroke-width="2.4" />',
+    ],
+    "alert": [
+        '<path d="M12 3L21 19H3L12 3Z" stroke="#FFE500" stroke-width="2.4" stroke-linejoin="round" />',
+        '<path d="M12 10V14" stroke="#FFE500" stroke-width="2.4" stroke-linecap="round" />',
+        '<circle cx="12" cy="16.8" r="1" fill="#FFE500" />',
+    ],
+    "chart": [
+        '<path d="M4 19H20" stroke="#F4EFE6" stroke-width="2.4" stroke-linecap="round" />',
+        '<path d="M5 15L10 10L14 13L19 6" stroke="#FFE500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />',
+    ],
+    "clock": [
+        '<circle cx="12" cy="12" r="9" stroke="#FFE500" stroke-width="2.4" />',
+        '<path d="M12 7V12L15 14" stroke="#FFE500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />',
+    ],
+    "flame": [
+        '<path d="M12 3C12 3 17 7.5 17 13C17 16.5 14.8 19 12 19C9.2 19 7 16.5 7 13C7 10.5 8.5 8 8.5 8C8.5 8 9 10 10.5 10.5C10.5 7.5 12 3 12 3Z" stroke="#FFE500" stroke-width="2.4" stroke-linejoin="round" />',
+    ],
+}
+
+_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".avif"}
+
+
+def _norm_token_editorial(txt: str) -> str:
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", txt) if not unicodedata.combining(c))
+    return re.sub(r"[^A-Z0-9$%]", "", sem_acento.upper())
+
+
+def _html_esc(txt: str) -> str:
+    return txt.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _resolver_midia_editorial(spec_path_str: str, base_dir: Path | None = None) -> Path:
+    p = Path(spec_path_str)
+    if p.exists():
+        return p.resolve()
+    if base_dir is not None:
+        p2 = (base_dir / spec_path_str).resolve()
+        if p2.exists():
+            return p2
+    raise FileNotFoundError(f"Arquivo de midia nao encontrado: {spec_path_str}")
+
+
+def _preparar_retrato_bw(
+    *,
+    ffmpeg: str,
+    src_video: Path,
+    dest_png: Path,
+    item_cfg: dict,
+    default_crop: str,
+    base_dir: Path | None,
+) -> None:
+    if item_cfg.get("image_path"):
+        orig = _resolver_midia_editorial(item_cfg["image_path"], base_dir)
+        subprocess.run(
+            [ffmpeg, "-y", "-v", "error", "-i", str(orig), "-vf", "format=gray,eq=contrast=1.18:brightness=0.02", str(dest_png)],
+            check=True,
+        )
+        return
+    at_s = hms_para_segundos(item_cfg.get("extract_bw_at_sec", 2.0))
+    bw_crop = item_cfg.get("bw_crop", default_crop)
+    vf = f"{bw_crop},format=gray,eq=contrast=1.18:brightness=0.02"
+    subprocess.run(
+        [ffmpeg, "-y", "-v", "error", "-ss", f"{at_s:.3f}", "-i", str(src_video), "-frames:v", "1", "-vf", vf, str(dest_png)],
+        check=True,
+    )
+
+
+def _preparar_broll_editorial(
+    *,
+    ffmpeg: str,
+    orig: Path,
+    dest_rel_base: str,
+    assets_dir: Path,
+    w: int,
+    h: int,
+    dur: float,
+    src_start: float = 0.0,
+    src_end: float | None = None,
+    vf_override: str | None = None,
+    fit_mode: str = "cover",
+) -> tuple[str, bool]:
+    """Prepara B-roll mudo (1080x880 para split ou 1080x1920 para fullscreen) ou copia imagem."""
+    ext = orig.suffix.lower()
+    if ext in _IMG_EXTS:
+        out_name = f"{dest_rel_base}{ext}"
+        shutil.copy2(orig, assets_dir / out_name)
+        return f"assets/{out_name}", True
+
+    clips_dir = assets_dir / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+    out_file = clips_dir / f"{dest_rel_base}.mp4"
+    orig_dur, _, _ = medir_midia(orig)
+    s0 = max(0.0, src_start)
+    avail = max(0.2, (src_end - s0) if src_end is not None else (orig_dur - s0))
+    need_loop = dur > avail + 0.05
+    cmd = [ffmpeg, "-y", "-v", "error"]
+    if need_loop and s0 == 0.0:
+        cmd.extend(["-stream_loop", "-1", "-i", str(orig)])
+    else:
+        cmd.extend(["-ss", f"{s0:.3f}", "-i", str(orig)])
+    if vf_override:
+        vf = vf_override if "format=yuv420p" in vf_override else f"{vf_override},setsar=1,format=yuv420p"
+    elif fit_mode == "blur_pad":
+        vf = (
+            f"split[bg][fg];"
+            f"[bg]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},boxblur=22:5,eq=brightness=-0.18[b];"
+            f"[fg]scale={w}:{h}:force_original_aspect_ratio=decrease[f];"
+            f"[b][f]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p"
+        )
+    else:
+        vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,format=yuv420p"
+    cmd.extend([
+        "-t", f"{dur:.3f}",
+        "-vf", vf,
+        "-an",
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "18",
+        "-r", str(FPS),
+        "-g", "15",
+        "-movflags", "+faststart",
+        str(out_file),
+    ])
+    subprocess.run(cmd, check=True)
+    return f"assets/clips/{out_file.name}", False
+
+
+def _preparar_meme_editorial(
+    *,
+    ffmpeg: str,
+    orig: Path,
+    dest_rel_base: str,
+    assets_dir: Path,
+    mode: str,
+    dur: float,
+    src_start: float = 0.0,
+    src_end: float | None = None,
+    keep_audio: bool = False,
+    vf_override: str | None = None,
+    fit_mode: str | None = None,
+    split_w: int = 1080,
+    split_h: int = 880,
+    full_w: int = 1080,
+    full_h: int = 1920,
+) -> tuple[str, bool]:
+    """Prepara meme contextual em Split Top ou Fullscreen Blur."""
+    ext = orig.suffix.lower()
+    is_img = ext in _IMG_EXTS
+    if vf_override:
+        filt = vf_override if "format=yuv420p" in vf_override else f"{vf_override},setsar=1,format=yuv420p"
+    elif mode == "fullscreen_blur":
+        filt = (
+            f"split[bg][fg];"
+            f"[bg]scale={full_w}:{full_h}:force_original_aspect_ratio=increase,crop={full_w}:{full_h},boxblur=24:6,eq=brightness=-0.22[b];"
+            f"[fg]scale={full_w}:-2[f];"
+            f"[b][f]overlay=0:(H-h)/2,setsar=1,format=yuv420p"
+        )
+    elif fit_mode == "blur_pad":
+        filt = (
+            f"split[bg][fg];"
+            f"[bg]scale={split_w}:{split_h}:force_original_aspect_ratio=increase,crop={split_w}:{split_h},boxblur=22:5,eq=brightness=-0.18[b];"
+            f"[fg]scale={split_w}:{split_h}:force_original_aspect_ratio=decrease[f];"
+            f"[b][f]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p"
+        )
+    else:
+        filt = f"scale={split_w}:{split_h}:force_original_aspect_ratio=increase,crop={split_w}:{split_h},setsar=1,format=yuv420p"
+
+    if is_img:
+        out_file = assets_dir / f"{dest_rel_base}.png"
+        subprocess.run([ffmpeg, "-y", "-v", "error", "-i", str(orig), "-vf", filt, str(out_file)], check=True)
+        return f"assets/{out_file.name}", True
+
+    clips_dir = assets_dir / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+    out_file = clips_dir / f"{dest_rel_base}.mp4"
+    orig_dur, _, _ = medir_midia(orig)
+    s0 = max(0.0, src_start)
+    avail = max(0.2, (src_end - s0) if src_end is not None else (orig_dur - s0))
+    need_loop = dur > avail + 0.05
+    cmd = [ffmpeg, "-y", "-v", "error"]
+    if need_loop and s0 == 0.0 and not keep_audio:
+        cmd.extend(["-stream_loop", "-1", "-i", str(orig)])
+    else:
+        cmd.extend(["-ss", f"{s0:.3f}", "-i", str(orig)])
+    cmd.extend(["-t", f"{dur:.3f}", "-vf", filt])
+    if keep_audio:
+        cmd.extend(["-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"])
+    else:
+        cmd.append("-an")
+    cmd.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-r", str(FPS), "-g", "15", "-movflags", "+faststart", str(out_file)])
+    subprocess.run(cmd, check=True)
+    return f"assets/clips/{out_file.name}", False
+
+
+def _escrever_subcomposicoes_editorial(
+    comp_dir: Path,
+    *,
+    cold_open: dict | None,
+    persistent_hook: dict | None = None,
+    frame_cfg: dict | None = None,
+    cards_bw: list[dict],
+    splits_broll: list[dict],
+    brolls_full: list[dict],
+    memes: list[dict],
+    callouts: list[dict],
+    captions_groups: list[dict],
+    captions_dur: float,
+    captions_y: int,
+) -> list[str]:
+    comp_dir.mkdir(parents=True, exist_ok=True)
+    hosts: list[str] = []
+    fcfg = frame_cfg or {"style": "vertical", "size": 1080, "left": 0, "top": 0, "radius": 0, "half": 880}
+    is_sq = fcfg.get("style") == "square_rounded"
+    sq_size = int(fcfg.get("size", 1020))
+    sq_left = int(fcfg.get("left", 30))
+    sq_top = int(fcfg.get("top", 445))
+    sq_rad = int(fcfg.get("radius", 72))
+    sq_half = int(fcfg.get("half", sq_size // 2))
+
+    def _svg_markup(icon_name: str, svg_paths: list[str] | None, size: int) -> str:
+        paths = svg_paths or _SVG_ICONS_EDITORIAL.get(icon_name, _SVG_ICONS_EDITORIAL["pix"])
+        inner = "\n          ".join(paths)
+        return (
+            f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">\n'
+            f"          {inner}\n"
+            f"        </svg>"
+        )
+
+    # 1. Cold Open Split 50/50 no Frame 0
+    if cold_open:
+        dur = float(cold_open["duration"])
+        st = float(cold_open.get("start", 0.0))
+        l1 = _html_esc(cold_open.get("line1", ""))
+        l2 = _html_esc(cold_open.get("line2", ""))
+        l1_sz = int(cold_open.get("line1_size", 78))
+        l2_sz = int(cold_open.get("line2_size", 82))
+        photo_rel = cold_open["photo_rel"]
+        svg = _svg_markup(cold_open.get("icon", "pix"), cold_open.get("svg_paths"), 44)
+        html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'MontserratClipper';
+      src: url('assets/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }}
+    @font-face {{
+      font-family: 'AntonClipper';
+      src: url('assets/fonts/Anton-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }}
+    @font-face {{
+      font-family: 'EmojiClipper';
+      src: url('assets/fonts/SegoeUIEmoji.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; pointer-events: none; }}
+    #top-stage {{ position: absolute; left: 0; top: 0; width: 1080px; height: 880px; background: var(--color-ground, #0D0E12); overflow: hidden; }}
+    #top-photo {{ position: absolute; inset: 0; width: 1080px; height: 880px; object-fit: cover; object-position: center 20%; opacity: 0.22; }}
+    #top-scrim {{ position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,14,18,0.65) 0%, rgba(13,14,18,0.88) 100%); }}
+    #divider-bar {{ position: absolute; left: 0; top: 878px; width: 1080px; height: 4px; background: var(--color-danger, #E51A2E); z-index: 4; }}
+    #hook-wrap {{ position: absolute; left: 80px; top: 280px; width: 920px; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 6; }}
+    #hook-inner {{ display: flex; flex-direction: column; align-items: center; gap: 16px; }}
+    .hook-l1 {{ font-family: 'AntonClipper', 'MontserratClipper', 'EmojiClipper', sans-serif; font-size: {l1_sz}px; line-height: 1.25; letter-spacing: 0.01em; color: var(--color-ink, #F4EFE6); text-transform: uppercase; }}
+    .hook-l2 {{ font-family: 'AntonClipper', 'MontserratClipper', 'EmojiClipper', sans-serif; font-size: {l2_sz}px; line-height: 1.32; letter-spacing: 0.01em; color: #FFFFFF; background: var(--color-danger, #E51A2E); padding: 12px 28px; border-radius: 12px; text-transform: uppercase; box-shadow: 0 12px 28px rgba(0,0,0,0.55); }}
+  </style>
+  <div id="root" data-composition-id="cold-open-split" data-width="1080" data-height="1920">
+    <div id="top-stage">
+      <img id="top-photo" src="{photo_rel}" data-layout-allow-overflow alt="Destaque inicial" />
+      <div id="top-scrim"></div>
+    </div>
+    <div id="divider-bar"></div>
+    <div id="hook-wrap" class="clip" data-start="0" data-duration="{dur:.2f}" data-layout-allow-safe-zone>
+      <div id="hook-inner">
+        {svg}
+        <div class="hook-l1" data-var-text="hook-line-1">{l1}</div>
+        <div class="hook-l2" data-var-text="hook-line-2">{l2}</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#hook-inner', {{ scale: 1.04 }}, {{ scale: 1.0, duration: 0.35, ease: 'expo.out' }}, 0);
+    tl.to('#top-photo', {{ scale: 1.06, duration: {max(0.2, dur - 0.02):.2f}, ease: 'none' }}, 0);
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['cold-open-split'] = tl;
+  </script>
+</template>"""
+        (comp_dir / "cold-open-split.html").write_text(html, encoding="utf-8")
+        hosts.append(
+            f'<div id="cold-open-split" class="clip" data-composition-id="cold-open-split" data-composition-src="compositions/cold-open-split.html" '
+            f'data-start="{st:.2f}" data-duration="{dur:.2f}" data-track-index="2" data-track-kind="graphics" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:12;"></div>'
+        )
+
+    # 1B. Gancho Persistente na area preta superior (fatiado automaticamente fora dos B-rolls tela cheia)
+    fc_windows_raw = sorted(
+        (float(bf["start"]), float(bf["start"]) + float(bf["duration"]))
+        for bf in brolls_full
+        if bool(bf.get("full_canvas", False))
+    )
+    fc_windows: list[tuple[float, float]] = []
+    for ws, we in fc_windows_raw:
+        if fc_windows and ws <= fc_windows[-1][1] + 0.04:
+            fc_windows[-1] = (fc_windows[-1][0], max(fc_windows[-1][1], we))
+        else:
+            fc_windows.append((ws, we))
+
+    if persistent_hook:
+        ph_st = float(persistent_hook.get("start", 0.0))
+        ph_dur = float(persistent_hook.get("duration", max(0.2, captions_dur - ph_st)))
+        ph_end = ph_st + ph_dur
+        ph_slices: list[tuple[float, float]] = []
+        cur_t = ph_st
+        for ws, we in fc_windows:
+            if we <= cur_t or ws >= ph_end:
+                continue
+            if ws > cur_t + 0.08:
+                ph_slices.append((round(cur_t, 2), round(ws, 2)))
+            cur_t = max(cur_t, we)
+        if ph_end > cur_t + 0.08:
+            ph_slices.append((round(cur_t, 2), round(ph_end, 2)))
+        if not ph_slices and not fc_windows:
+            ph_slices = [(round(ph_st, 2), round(ph_end, 2))]
+
+        ph_top = int(persistent_hook.get("top", 145))
+        ph_h = int(persistent_hook.get("height", max(180, sq_top - ph_top - 25) if is_sq else 275))
+        ph_l1 = _html_esc(persistent_hook.get("line1", ""))
+        ph_l2 = _html_esc(persistent_hook.get("line2", ""))
+        ph_l1_sz = int(persistent_hook.get("line1_size", 68))
+        ph_l2_sz = int(persistent_hook.get("line2_size", 64))
+        ph_logo_rel = persistent_hook.get("logo_rel")
+        ph_logo_h = int(persistent_hook.get("logo_height", max(40, int(round(ph_l1_sz * 0.72)))))
+        ph_badge_bg = _html_esc(persistent_hook.get("badge_bg", "var(--color-danger, #E51A2E)"))
+        ph_icon_html = _svg_markup(persistent_hook.get("icon", ""), persistent_hook.get("svg_paths"), 38) if (persistent_hook.get("icon") or persistent_hook.get("svg_paths")) else ""
+        ph_l1_html = (
+            f'<div class="ph-l1-row"><img class="ph-logo" src="{ph_logo_rel}" alt="Logo" /><div class="ph-l1" data-var-text="hook-line-1">{ph_l1}</div></div>'
+            if ph_logo_rel
+            else f'<div class="ph-l1" data-var-text="hook-line-1">{ph_l1}</div>'
+        )
+        ph_l2_html = f'<div class="ph-l2" data-var-text="hook-line-2">{ph_l2}</div>' if ph_l2 else ""
+
+        for sl_idx, (sl_s, sl_e) in enumerate(ph_slices):
+            sl_dur = round(sl_e - sl_s, 2)
+            if sl_dur < 0.08:
+                continue
+            sl_id = "persistent-hook" if len(ph_slices) == 1 else f"persistent-hook-{sl_idx + 1}"
+            ph_tween = (
+                "tl.fromTo('#ph-inner', { scale: 1.05 }, { scale: 1.0, duration: 0.35, ease: 'expo.out' }, 0);"
+                if sl_idx == 0
+                else f"tl.set({{}}, {{}}, {sl_dur:.2f});"
+            )
+            ph_html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'MontserratClipper';
+      src: url('assets/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }}
+    @font-face {{
+      font-family: 'AntonClipper';
+      src: url('assets/fonts/Anton-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }}
+    @font-face {{
+      font-family: 'EmojiClipper';
+      src: url('assets/fonts/SegoeUIEmoji.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; pointer-events: none; }}
+    #ph-wrap {{ position: absolute; left: 60px; top: {ph_top}px; width: 960px; height: {ph_h}px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 6; }}
+    #ph-inner {{ display: flex; flex-direction: column; align-items: center; gap: 12px; }}
+    .ph-l1-row {{ display: inline-flex; align-items: center; justify-content: center; gap: 18px; }}
+    .ph-logo {{ height: {ph_logo_h}px; width: auto; display: block; flex-shrink: 0; }}
+    .ph-l1 {{ font-family: 'AntonClipper', 'MontserratClipper', 'EmojiClipper', sans-serif; font-size: {ph_l1_sz}px; line-height: 1.15; letter-spacing: 0.015em; color: var(--color-ink, #F4EFE6); text-transform: uppercase; }}
+    .ph-l2 {{ font-family: 'AntonClipper', 'MontserratClipper', 'EmojiClipper', sans-serif; font-size: {ph_l2_sz}px; line-height: 1.22; letter-spacing: 0.015em; color: #FFFFFF; background: {ph_badge_bg}; padding: 10px 26px; border-radius: 12px; text-transform: uppercase; box-shadow: 0 10px 24px rgba(0,0,0,0.55); }}
+  </style>
+  <div id="root" data-composition-id="{sl_id}" data-width="1080" data-height="1920">
+    <div id="ph-wrap" class="clip" data-start="0" data-duration="{sl_dur:.2f}" data-layout-allow-safe-zone>
+      <div id="ph-inner">
+        {ph_icon_html}
+        {ph_l1_html}
+        {ph_l2_html}
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    {ph_tween}
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['{sl_id}'] = tl;
+  </script>
+</template>"""
+            (comp_dir / f"{sl_id}.html").write_text(ph_html, encoding="utf-8")
+            hosts.append(
+                f'<div id="{sl_id}" class="clip" data-composition-id="{sl_id}" data-composition-src="compositions/{sl_id}.html" '
+                f'data-start="{sl_s:.2f}" data-duration="{sl_dur:.2f}" data-track-index="2" data-track-kind="graphics" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:22;"></div>'
+            )
+
+    # 2. Cards Editoriais P&B Solidos (#0D0E12, zero CSS grid)
+    for idx, c in enumerate(cards_bw):
+        cid = c.get("id") or f"card-editorial-bw-{idx + 1}"
+        st = float(c["start"])
+        dur = float(c["duration"])
+        title = _html_esc(c.get("title", ""))
+        stat = _html_esc(c.get("stat", ""))
+        photo_rel = c["photo_rel"]
+        html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'MontserratClipper';
+      src: url('assets/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }}
+    @font-face {{
+      font-family: 'AntonClipper';
+      src: url('assets/fonts/Anton-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; background: var(--color-ground, #0D0E12); pointer-events: none; }}
+    #card-stage {{ position: absolute; left: 120px; top: 320px; width: 768px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; }}
+    #photo-frame {{ width: 440px; height: 440px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(244,239,230,0.20); box-shadow: 0 22px 48px rgba(0,0,0,0.72); background: #14151B; }}
+    #card-bw-img {{ width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }}
+    #card-title {{ font-family: 'MontserratClipper', sans-serif; font-size: 36px; font-weight: 800; color: var(--color-ink, #F4EFE6); letter-spacing: 0.04em; text-transform: uppercase; }}
+    #card-stat {{ padding: 10px 26px; border-radius: 10px; background: var(--color-accent, #FFE500); color: #0D0E12; font-family: 'AntonClipper', 'MontserratClipper', sans-serif; font-size: 62px; line-height: 1.02; letter-spacing: 0.02em; text-transform: uppercase; box-shadow: 0 12px 26px rgba(0,0,0,0.55); }}
+    #flash-in {{ position: absolute; inset: 0; background: #FFFFFF; opacity: 0; z-index: 10; }}
+  </style>
+  <div id="root" data-composition-id="{cid}" data-width="1080" data-height="1920">
+    <div id="card-stage" class="clip" data-start="0" data-duration="{dur:.2f}" data-layout-allow-safe-zone>
+      <div id="photo-frame">
+        <img id="card-bw-img" src="{photo_rel}" data-layout-allow-overflow alt="Retrato editorial" />
+      </div>
+      <div id="card-title">{title}</div>
+      <div id="card-stat" data-layout-allow-on-face>{stat}</div>
+    </div>
+    <div id="flash-in" class="clip" data-start="0" data-duration="0.16"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#flash-in', {{ opacity: 0.55 }}, {{ opacity: 0, duration: 0.14, ease: 'power2.out' }}, 0);
+    tl.fromTo('#photo-frame', {{ scale: 0.94, y: 12 }}, {{ scale: 1.0, y: 0, duration: 0.30, ease: 'expo.out' }}, 0);
+    tl.to('#card-bw-img', {{ scale: 1.06, duration: {max(0.2, dur - 0.05):.2f}, ease: 'none' }}, 0);
+    tl.fromTo('#card-stat', {{ scale: 1.16 }}, {{ scale: 1.0, duration: 0.24, ease: 'back.out(1.4)' }}, 0.10);
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['{cid}'] = tl;
+  </script>
+</template>"""
+        (comp_dir / f"{cid}.html").write_text(html, encoding="utf-8")
+        hosts.append(
+            f'<div id="{cid}" class="clip" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" '
+            f'data-start="{st:.2f}" data-duration="{dur:.2f}" data-track-index="2" data-track-kind="graphics" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:14;"></div>'
+        )
+
+    # 3. Splits 50/50 com B-roll de Arquivo/Contexto
+    for idx, sp in enumerate(splits_broll):
+        cid = sp.get("id") or f"split-broll-{idx + 1}"
+        st = float(sp["start"])
+        dur = float(sp["duration"])
+        media_rel = sp["media_rel"]
+        is_img = bool(sp["is_img"])
+        stat = _html_esc(sp.get("stat", ""))
+        credit = _html_esc(sp.get("credit", ""))
+        sp_w = sq_size if is_sq else 1080
+        sp_h = sq_half if is_sq else 880
+        if is_img:
+            media_tag = f'<div id="broll-wrap" class="clip" data-start="0" data-duration="{dur:.2f}" style="position:absolute;left:0;top:0;width:{sp_w}px;height:{sp_h}px;overflow:hidden;z-index:1;"><img id="broll-media" src="{media_rel}" data-layout-allow-overflow style="width:100%;height:100%;object-fit:cover;" alt="Contexto" /></div>'
+            media_tween = f"tl.to('#broll-media', {{ scale: 1.06, duration: {max(0.2, dur - 0.05):.2f}, ease: 'none' }}, 0);"
+        else:
+            media_tag = f'<video id="broll-media" class="clip" src="{media_rel}" data-start="0" data-duration="{dur:.2f}" data-track-index="1" muted playsinline style="position:absolute;left:0;top:0;width:{sp_w}px;height:{sp_h}px;object-fit:cover;z-index:1;"></video>'
+            media_tween = ""
+        stat_html = (
+            f'<div id="stat-box" class="clip" data-start="0.15" data-duration="{max(0.2, dur - 0.23):.2f}" data-layout-allow-safe-zone><div id="stat-text">{stat}</div></div>'
+            if stat else ""
+        )
+        stat_tween = "tl.fromTo('#stat-text', { opacity: 0, scale: 1.24 }, { opacity: 1, scale: 1.0, duration: 0.22, ease: 'back.out(1.4)' }, 0.15);" if stat else ""
+        credit_html = (
+            f'<div id="credit-tag" class="clip" data-start="0.05" data-duration="{max(0.2, dur - 0.13):.2f}" data-layout-allow-safe-zone>{credit}</div>'
+            if credit else ""
+        )
+        stat_left = 60 if is_sq else 120
+        stat_w = (sp_w - 120) if is_sq else 768
+        stat_top = int(sp_h * 0.36) if is_sq else 360
+        stat_fs = 76 if is_sq else 98
+        cred_left = 44 if is_sq else 120
+        cred_top = (sp_h - 58) if is_sq else 808
+        cred_fs = 24 if is_sq else 28
+        inner_body = f"""{media_tag}
+    <div id="scrim-top"></div>
+    <div id="split-bar"></div>
+    {stat_html}
+    {credit_html}"""
+        stage_body = (
+            f'<div id="sq-mask" style="position:absolute;left:{sq_left}px;top:{sq_top}px;width:{sq_size}px;height:{sq_size}px;border-radius:{sq_rad}px;overflow:hidden;">\n    {inner_body}\n    </div>'
+            if is_sq else inner_body
+        )
+        html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'MontserratClipper';
+      src: url('assets/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }}
+    @font-face {{
+      font-family: 'AntonClipper';
+      src: url('assets/fonts/Anton-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; pointer-events: none; }}
+    #scrim-top {{ position: absolute; left: 0; top: 0; width: {sp_w}px; height: {sp_h}px; background: linear-gradient(180deg, rgba(13,14,18,0.58) 0%, rgba(13,14,18,0.22) 55%, rgba(13,14,18,0.68) 100%); z-index: 2; }}
+    #split-bar {{ position: absolute; left: 0; top: {sp_h - 2}px; width: {sp_w}px; height: 4px; background: var(--color-accent, #FFE500); z-index: 4; }}
+    #stat-box {{ position: absolute; left: {stat_left}px; top: {stat_top}px; width: {stat_w}px; display: flex; justify-content: center; text-align: center; z-index: 6; }}
+    #stat-text {{ font-family: 'AntonClipper', 'MontserratClipper', sans-serif; font-size: {stat_fs}px; line-height: 1.0; color: var(--color-accent, #FFE500); -webkit-text-stroke: 8px #090909; paint-order: stroke fill; text-shadow: 0 8px 22px rgba(0,0,0,0.85); text-transform: uppercase; }}
+    #credit-tag {{ position: absolute; left: {cred_left}px; top: {cred_top}px; padding: 6px 14px; border-radius: 6px; background: rgba(13,14,18,0.82); color: var(--color-ink, #F4EFE6); font-family: 'MontserratClipper', sans-serif; font-size: {cred_fs}px; font-weight: 800; z-index: 6; }}
+  </style>
+  <div id="root" data-composition-id="{cid}" data-width="1080" data-height="1920">
+    {stage_body}
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    {media_tween}
+    {stat_tween}
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['{cid}'] = tl;
+  </script>
+</template>"""
+        (comp_dir / f"{cid}.html").write_text(html, encoding="utf-8")
+        hosts.append(
+            f'<div id="{cid}" class="clip" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" '
+            f'data-start="{st:.2f}" data-duration="{dur:.2f}" data-track-index="2" data-track-kind="graphics" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:12;"></div>'
+        )
+
+    # 4. B-rolls Fullscreen (J-Cut sobre a fala, abaixo das legendas)
+    for idx, bf in enumerate(brolls_full):
+        cid = bf.get("id") or f"broll-full-{idx + 1}"
+        st = float(bf["start"])
+        dur = float(bf["duration"])
+        media_rel = bf["media_rel"]
+        is_img = bool(bf["is_img"])
+        kb = bool(bf.get("ken_burns", True))
+        credit = _html_esc(bf.get("credit", ""))
+        bf_full_canvas = bool(bf.get("full_canvas", False))
+        bf_is_sq = is_sq and not bf_full_canvas
+        bf_w = sq_size if bf_is_sq else 1080
+        bf_h = sq_size if bf_is_sq else 1920
+        if is_img:
+            media_tag = f'<div id="full-stage" class="clip" data-start="0" data-duration="{dur:.2f}" style="position:absolute;inset:0;overflow:hidden;z-index:1;"><img id="full-media" src="{media_rel}" data-layout-allow-overflow style="width:{bf_w}px;height:{bf_h}px;object-fit:cover;" alt="Contexto fullscreen" /></div>'
+            kb_tween = f"tl.to('#full-media', {{ scale: 1.06, duration: {max(0.2, dur - 0.04):.2f}, ease: 'none' }}, 0);" if kb else ""
+        else:
+            media_tag = f'<video id="full-media" class="clip" src="{media_rel}" data-start="0" data-duration="{dur:.2f}" data-track-index="1" data-layout-allow-overflow muted playsinline style="position:absolute;inset:0;width:{bf_w}px;height:{bf_h}px;object-fit:cover;z-index:1;"></video>'
+            kb_tween = ""
+        credit_html = (
+            f'<div id="full-credit" class="clip" data-start="0.05" data-duration="{max(0.2, dur - 0.10):.2f}" data-layout-allow-safe-zone>{credit}</div>'
+            if credit else ""
+        )
+        fc_left = 44 if bf_is_sq else 120
+        fc_top = 40 if bf_is_sq else 300
+        fc_fs = 24 if bf_is_sq else 28
+        scrim_css = (
+            "linear-gradient(180deg, rgba(13,14,18,0.18) 0%, rgba(13,14,18,0.12) 60%, rgba(13,14,18,0.72) 85%, rgba(13,14,18,0.82) 100%)"
+            if bf_full_canvas
+            else "linear-gradient(180deg, rgba(13,14,18,0.18) 0%, rgba(13,14,18,0.10) 50%, rgba(13,14,18,0.45) 100%)"
+        )
+        bf_z = 23 if bf_full_canvas else 11
+        inner_full = f"""{media_tag}
+    <div id="full-scrim"></div>
+    {credit_html}"""
+        full_stage_body = (
+            f'<div id="sq-mask" style="position:absolute;left:{sq_left}px;top:{sq_top}px;width:{sq_size}px;height:{sq_size}px;border-radius:{sq_rad}px;overflow:hidden;">\n    {inner_full}\n    </div>'
+            if bf_is_sq else inner_full
+        )
+        html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'MontserratClipper';
+      src: url('assets/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; pointer-events: none; }}
+    #full-scrim {{ position: absolute; inset: 0; background: {scrim_css}; z-index: 2; }}
+    #full-credit {{ position: absolute; left: {fc_left}px; top: {fc_top}px; padding: 6px 14px; border-radius: 6px; background: rgba(13,14,18,0.82); color: var(--color-ink, #F4EFE6); font-family: 'MontserratClipper', sans-serif; font-size: {fc_fs}px; font-weight: 800; z-index: 5; }}
+  </style>
+  <div id="root" data-composition-id="{cid}" data-width="1080" data-height="1920">
+    {full_stage_body}
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    {kb_tween}
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['{cid}'] = tl;
+  </script>
+</template>"""
+        (comp_dir / f"{cid}.html").write_text(html, encoding="utf-8")
+        hosts.append(
+            f'<div id="{cid}" class="clip" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" '
+            f'data-start="{st:.2f}" data-duration="{dur:.2f}" data-track-index="2" data-track-kind="graphics" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:{bf_z};"></div>'
+        )
+
+    # 4B. Memes Contextuais (split_top ou fullscreen_blur)
+    for idx, mm in enumerate(memes):
+        raw_id = mm.get("id") or f"ironia-{idx + 1}"
+        cid = raw_id if raw_id.startswith("meme-") else f"meme-{raw_id}"
+        st = float(mm["start"])
+        dur = float(mm["duration"])
+        mode = mm.get("mode", "split_top")
+        media_rel = mm["media_rel"]
+        is_img = bool(mm["is_img"])
+        keep_audio = bool(mm.get("keep_audio", False))
+        label = _html_esc(mm.get("label", ""))
+        mm_w = sq_size if is_sq else 1080
+        mm_full_h = sq_size if is_sq else 1920
+        mm_half_h = sq_half if is_sq else 880
+
+        if mode == "fullscreen_blur":
+            box_css = f"position:absolute;inset:0;width:{mm_w}px;height:{mm_full_h}px;overflow:hidden;z-index:1;"
+            bar_html = ""
+            bar_css = ""
+            lbl_top = "40px" if is_sq else "300px"
+        else:
+            box_css = f"position:absolute;left:0;top:0;width:{mm_w}px;height:{mm_half_h}px;overflow:hidden;z-index:1;"
+            bar_css = f"#meme-bar {{ position: absolute; left: 0; top: {mm_half_h - 2}px; width: {mm_w}px; height: 4px; background: var(--color-accent, #FFE500); z-index: 4; }}"
+            bar_html = '<div id="meme-bar"></div>'
+            lbl_top = f"{mm_half_h - 58}px" if is_sq else "808px"
+
+        if is_img:
+            media_tag = f'<div id="meme-wrap" class="clip" data-start="0" data-duration="{dur:.2f}" style="{box_css}"><img id="meme-media" src="{media_rel}" data-layout-allow-overflow style="width:100%;height:100%;object-fit:cover;" alt="Meme contextual" /></div>'
+            media_tween = f"tl.to('#meme-media', {{ scale: 1.04, duration: {max(0.2, dur - 0.04):.2f}, ease: 'none' }}, 0);"
+        else:
+            audio_attr = 'data-has-audio="true"' if keep_audio else "muted"
+            media_tag = f'<video id="meme-media" class="clip" src="{media_rel}" data-start="0" data-duration="{dur:.2f}" data-track-index="1" data-layout-allow-overflow {audio_attr} playsinline style="{box_css}object-fit:cover;"></video>'
+            media_tween = ""
+
+        lbl_html = (
+            f'<div id="meme-label" class="clip" data-start="0.06" data-duration="{max(0.2, dur - 0.12):.2f}" data-layout-allow-safe-zone>{label}</div>'
+            if label else ""
+        )
+        lbl_left = 44 if is_sq else 120
+        lbl_fs = 24 if is_sq else 28
+        inner_meme = f"""{media_tag}
+    {bar_html}
+    {lbl_html}"""
+        meme_stage_body = (
+            f'<div id="sq-mask" style="position:absolute;left:{sq_left}px;top:{sq_top}px;width:{sq_size}px;height:{sq_size}px;border-radius:{sq_rad}px;overflow:hidden;">\n    {inner_meme}\n    </div>'
+            if is_sq else inner_meme
+        )
+        html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'MontserratClipper';
+      src: url('assets/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; pointer-events: none; }}
+    {bar_css}
+    #meme-label {{ position: absolute; left: {lbl_left}px; top: {lbl_top}; padding: 6px 14px; border-radius: 6px; background: rgba(13,14,18,0.84); color: var(--color-ink, #F4EFE6); font-family: 'MontserratClipper', sans-serif; font-size: {lbl_fs}px; font-weight: 800; z-index: 6; }}
+  </style>
+  <div id="root" data-composition-id="{cid}" data-width="1080" data-height="1920">
+    {meme_stage_body}
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    {media_tween}
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['{cid}'] = tl;
+  </script>
+</template>"""
+        (comp_dir / f"{cid}.html").write_text(html, encoding="utf-8")
+        hosts.append(
+            f'<div id="{cid}" class="clip" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" '
+            f'data-start="{st:.2f}" data-duration="{dur:.2f}" data-track-index="2" data-track-kind="graphics" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:13;"></div>'
+        )
+
+    # 5. Callouts Minimalistas (1 icone SVG + 1 relacao numerica curta)
+    for idx, co in enumerate(callouts):
+        cid = co.get("id") or f"callout-{idx + 1}"
+        st = float(co["start"])
+        dur = float(co["duration"])
+        inner_in = 0.08
+        inner_dur = max(0.3, dur - 0.16)
+        fade_at = max(0.25, inner_dur - 0.14)
+        left_txt = _html_esc(co.get("left_text", ""))
+        right_txt = _html_esc(co.get("right_text", ""))
+        r_cls = "val-loss" if co.get("right_tone", "danger") == "danger" else "val-accent"
+        svg = _svg_markup(co.get("icon", "pix"), co.get("svg_paths"), 40)
+        html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'AntonClipper';
+      src: url('assets/fonts/Anton-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; pointer-events: none; }}
+    #callout-wrap {{ position: absolute; left: {sq_left + 40 if is_sq else 120}px; top: {sq_top + sq_size - 126 if is_sq else 312}px; width: {sq_size - 80 if is_sq else 840}px; display: flex; justify-content: center; z-index: 6; }}
+    #callout-pill {{ display: inline-flex; align-items: center; gap: 20px; padding: 14px 30px; border-radius: 14px; background: rgba(13,14,18,0.88); border: 1px solid rgba(244,239,230,0.16); box-shadow: 0 12px 28px rgba(0,0,0,0.65); }}
+    .val-base {{ font-family: 'AntonClipper', sans-serif; font-size: 56px; line-height: 1; color: var(--color-ink, #F4EFE6); }}
+    .val-loss {{ font-family: 'AntonClipper', sans-serif; font-size: 62px; line-height: 1; color: #FF4D5C; }}
+    .val-accent {{ font-family: 'AntonClipper', sans-serif; font-size: 62px; line-height: 1; color: var(--color-accent, #FFE500); }}
+  </style>
+  <div id="root" data-composition-id="{cid}" data-width="1080" data-height="1920">
+    <div id="callout-wrap" class="clip" data-start="{inner_in:.2f}" data-duration="{inner_dur:.2f}" data-layout-allow-safe-zone>
+      <div id="callout-pill">
+        {svg}
+        <span class="val-base">{left_txt}</span>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 12H19M14 7L19 12L14 17" stroke="#F4EFE6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="{r_cls}">{right_txt}</span>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#callout-pill', {{ opacity: 0, scale: 0.90, y: -12 }}, {{ opacity: 1, scale: 1.0, y: 0, duration: 0.22, ease: 'back.out(1.5)' }}, {inner_in:.2f});
+    tl.to('#callout-pill', {{ opacity: 0, y: -10, duration: 0.18, ease: 'power2.in' }}, {fade_at:.2f});
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['{cid}'] = tl;
+  </script>
+</template>"""
+        (comp_dir / f"{cid}.html").write_text(html, encoding="utf-8")
+        hosts.append(
+            f'<div id="{cid}" class="clip" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" '
+            f'data-start="{st:.2f}" data-duration="{dur:.2f}" data-track-index="2" data-track-kind="graphics" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:15;"></div>'
+        )
+
+    # 6. Legendas Palavra por Palavra (#FFE500 ativo, #FF3347 critico)
+    cap_json = json.dumps(captions_groups, ensure_ascii=False)
+    cap_html = f"""<template>
+  <style>
+    @font-face {{
+      font-family: 'MontserratClipper';
+      src: url('assets/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }}
+    #root {{ position: absolute; inset: 0; pointer-events: none; }}
+    #captions-layer {{ position: absolute; left: 150px; top: {captions_y}px; width: 780px; transform: translateY(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 30px; text-align: center; pointer-events: none; }}
+    .cap-word {{ display: inline-block; font-family: 'MontserratClipper', sans-serif; font-size: 50px; font-weight: 800; line-height: 1.08; text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; color: var(--color-ink, #F4EFE6); -webkit-text-stroke: 7px #090909; paint-order: stroke fill; text-shadow: 0 4px 10px rgba(0,0,0,0.85); }}
+    .cap-word.active {{ color: var(--color-accent, #FFE500); transform: scale(1.11); -webkit-text-stroke: 8px #090909; text-shadow: 0 5px 14px rgba(0,0,0,0.92); }}
+    .cap-word.red {{ color: #FF7885; }}
+    .cap-word.red.active {{ color: #FF8A96; transform: scale(1.14); }}
+  </style>
+  <div id="root" data-composition-id="captions" data-width="1080" data-height="1920">
+    <div id="captions-layer" class="clip" data-start="0" data-duration="{captions_dur:.2f}" data-layout-allow-caption-zone data-layout-allow-safe-zone></div>
+  </div>
+  <script>
+    (function () {{
+      const CAPTION_GROUPS = {cap_json};
+      function renderCaptionsAt(t) {{
+        const el = document.getElementById('captions-layer');
+        if (!el) return;
+        const active = CAPTION_GROUPS.find(g => t >= g.start && t < g.end);
+        if (!active) {{ el.innerHTML = ''; return; }}
+        el.innerHTML = active.words.map((w) => {{
+          const on = t >= w.start && t < w.end;
+          const tone = w.tone ? ` ${{w.tone}}` : '';
+          const cls = (on ? 'cap-word active' : 'cap-word') + tone;
+          return `<span class="${{cls}}" data-layout-allow-safe-zone>${{w.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</span>`;
+        }}).join('');
+      }}
+      const tl = gsap.timeline({{ paused: true }});
+      const proxy = {{ t: 0 }};
+      tl.to(proxy, {{
+        t: {captions_dur:.2f},
+        duration: {captions_dur:.2f},
+        ease: 'none',
+        onUpdate: () => renderCaptionsAt(tl.time()),
+      }}, 0);
+      renderCaptionsAt(0);
+      window.__timelines = window.__timelines || {{}};
+      window.__timelines['captions'] = tl;
+    }})();
+  </script>
+</template>"""
+    (comp_dir / "captions.html").write_text(cap_html, encoding="utf-8")
+    hosts.append(
+        f'<div id="captions" class="clip" data-composition-id="captions" data-composition-src="compositions/captions.html" '
+        f'data-start="0.00" data-duration="{captions_dur:.2f}" data-track-index="3" data-track-kind="captions" data-width="1080" data-height="1920" style="position:absolute;inset:0;z-index:25;"></div>'
+    )
+    return hosts
+
+
+def _carregar_tr_editorial(spec: dict, src_video: Path, base_dir: Path | None) -> tuple[dict | None, list[dict]]:
+    """Carrega transcript.json existente ou executa transcrever_completo uma unica vez para Modo 3."""
+    tr_path_raw = spec.get("transcript")
+    tr_path = None
+    if tr_path_raw:
+        cand = Path(tr_path_raw)
+        if not cand.exists() and base_dir is not None:
+            cand = (base_dir / tr_path_raw).resolve()
+        if cand.exists():
+            tr_path = cand
+    if tr_path is not None:
+        tr_data = json.loads(tr_path.read_text(encoding="utf-8-sig"))
+    else:
+        tr_data = transcrever_completo(src_video, idioma=spec.get("idioma", "pt"), modelo=spec.get("whisper_modelo", "large-v3-turbo"))
+    src_words = tr_data.get("words") or [w for s in tr_data.get("segments", []) for w in s.get("words", [])]
+    return tr_data, src_words
+
+
+def remover_pausas_segmentos(
+    segments: list[dict],
+    src_words: list[dict],
+    pause_cfg: dict | bool | None,
+) -> tuple[list[dict], dict]:
+    """Divide segmentos continuamente falados nos intervalos onde a pausa >= min_gap.
+
+    Mantem margens naturais de respiro (`pad_before`, `pad_after`) ao redor das palavras,
+    evita micro-fragmentos menores que `min_chunk` e alterna micro-escala em jump cuts
+    no mesmo enquadramento para manter o ritmo natural de edicao editorial.
+    """
+    if not pause_cfg:
+        return [dict(s) for s in segments], {"gaps_removed": 0, "seconds_saved": 0.0}
+    cfg = {} if isinstance(pause_cfg, bool) else dict(pause_cfg)
+    global_enabled = bool(cfg.get("enabled", True))
+    if not global_enabled and not any(bool(s.get("remove_pauses", False)) for s in segments):
+        return [dict(s) for s in segments], {"gaps_removed": 0, "seconds_saved": 0.0}
+
+    min_gap = float(cfg.get("min_gap", 0.28))
+    pad_before = float(cfg.get("pad_before", 0.08))
+    pad_after = float(cfg.get("pad_after", 0.08))
+    min_chunk = float(cfg.get("min_chunk", 0.55))
+    alt_jump = bool(cfg.get("alternate_jump_cut", True))
+    jump_scale = float(cfg.get("jump_scale", 1.07))
+
+    out_segs: list[dict] = []
+    gaps_removed = 0
+    seconds_saved = 0.0
+
+    for seg in segments:
+        seg_enabled = bool(seg.get("remove_pauses", global_enabled))
+        s0 = hms_para_segundos(seg["src_start"])
+        s1 = hms_para_segundos(seg["src_end"])
+        if not seg_enabled or (s1 - s0) < 1.8 or not src_words:
+            out_segs.append(dict(seg))
+            continue
+
+        seg_min_gap = float(seg.get("pause_min_gap", min_gap))
+        palavras = [
+            w for w in src_words
+            if s0 <= 0.5 * (float(w["start"]) + float(w["end"])) < s1
+        ]
+        if len(palavras) < 2:
+            out_segs.append(dict(seg))
+            continue
+
+        # Agrupa palavras em blocos falados contiguos separados por pausas >= seg_min_gap
+        blocos: list[list[dict]] = [[palavras[0]]]
+        for w in palavras[1:]:
+            prev = blocos[-1][-1]
+            gap = float(w["start"]) - float(prev["end"])
+            dur_bloco_atual = float(prev["end"]) - float(blocos[-1][0]["start"])
+            if gap >= seg_min_gap and dur_bloco_atual >= min_chunk:
+                blocos.append([w])
+            else:
+                blocos[-1].append(w)
+
+        # Se o ultimo bloco ficou curto demais, mescla no anterior
+        if len(blocos) >= 2 and (float(blocos[-1][-1]["end"]) - float(blocos[-1][0]["start"])) < min_chunk:
+            blocos[-2].extend(blocos[-1])
+            blocos.pop()
+
+        if len(blocos) <= 1:
+            out_segs.append(dict(seg))
+            continue
+
+        n_blocos = len(blocos)
+        gaps_removed += (n_blocos - 1)
+        prev_cut_end = s0
+        base_id = seg["id"]
+        orig_dur = s1 - s0
+        new_dur_sum = 0.0
+
+        for idx_b, bloco in enumerate(blocos):
+            c_start = s0 if idx_b == 0 else max(prev_cut_end + 0.01, float(bloco[0]["start"]) - pad_before)
+            c_end = s1 if idx_b == n_blocos - 1 else min(s1, float(bloco[-1]["end"]) + pad_after)
+            if idx_b < n_blocos - 1:
+                next_safe_start = float(blocos[idx_b + 1][0]["start"]) - pad_before
+                if c_end >= next_safe_start:
+                    # Pausa insuficiente apos padding: mantem corte no ponto medio exato
+                    mid = 0.5 * (float(bloco[-1]["end"]) + float(blocos[idx_b + 1][0]["start"]))
+                    c_end = mid
+            if c_end - c_start < 0.25:
+                c_end = min(s1, c_start + 0.25)
+            prev_cut_end = c_end
+            new_dur_sum += (c_end - c_start)
+
+            sub = dict(seg)
+            sub["id"] = f"{base_id}_p{idx_b + 1}"
+            sub["src_start"] = round(c_start, 3)
+            sub["src_end"] = round(c_end, 3)
+            sub["_pause_cut"] = True
+            # Em sub-cortes a partir do 2o bloco, evita repetir zoom_out/zoom_in de abertura
+            if idx_b > 0 and sub.get("camera_motion") in ("zoom_out", "zoom_in") and not seg.get("repeat_motion_on_split", False):
+                sub["camera_motion"] = "none"
+            if alt_jump and idx_b % 2 == 1 and sub.get("camera_motion", "none") == "none" and "base_scale" not in sub:
+                sub["base_scale"] = jump_scale
+            out_segs.append(sub)
+
+        seconds_saved += max(0.0, orig_dur - new_dur_sum)
+
+    return out_segs, {
+        "gaps_removed": gaps_removed,
+        "seconds_saved": round(seconds_saved, 2),
+    }
+
+
+def _resolver_tempo_src_para_tl(src_t: float, meta_clips: list[dict], total_dur: float) -> float:
+    """Converte timestamp do video fonte (`src_at`) para segundo exato na timeline compactada."""
+    pool = [m for m in meta_clips if not m.get("ignoreSrcMap")] or meta_clips
+    for seg_m in pool:
+        s0, s1 = float(seg_m["srcStart"]), float(seg_m["srcEnd"])
+        if s0 <= src_t <= s1:
+            return round(min(total_dur, seg_m["tlStart"] + (src_t - s0)), 2)
+    # Se o timestamp caiu exatamente dentro de uma pausa removida, cola no corte mais proximo
+    best_t = 0.0
+    best_dist = float("inf")
+    for seg_m in pool:
+        for cand_src, cand_tl in (
+            (float(seg_m["srcStart"]), float(seg_m["tlStart"])),
+            (float(seg_m["srcEnd"]), float(seg_m["tlStart"]) + float(seg_m["duration"])),
+        ):
+            d = abs(src_t - cand_src)
+            if d < best_dist:
+                best_dist = d
+                best_t = cand_tl
+    return round(min(total_dur, max(0.0, best_t)), 2)
+
+
+def _resolver_janela_editorial(item: dict, meta_clips: list[dict], total_dur: float) -> tuple[float, float]:
+    """Resolve (`start`, `duration`) de overlays/cues com suporte a `start` ou `src_at` / `src_end_at`."""
+    if item.get("start") is not None:
+        st = float(item["start"])
+    elif item.get("src_at") is not None:
+        st = _resolver_tempo_src_para_tl(hms_para_segundos(item["src_at"]), meta_clips, total_dur)
+    else:
+        raise KeyError(f"Item editorial sem 'start' nem 'src_at': {item!r}")
+
+    if item.get("duration") is not None:
+        dur = float(item["duration"])
+    elif item.get("src_end_at") is not None:
+        en = _resolver_tempo_src_para_tl(hms_para_segundos(item["src_end_at"]), meta_clips, total_dur)
+        dur = max(0.20, round(en - st, 2))
+    else:
+        raise KeyError(f"Item editorial sem 'duration' nem 'src_end_at': {item!r}")
+    return st, dur
+
+
+def _emitir_micro_zoom_tweens(
+    cid: str,
+    tl_start: float,
+    tl_dur: float,
+    base_scale: float,
+    motion_end_t: float,
+    cues: list[dict],
+) -> list[str]:
+    """Gera tweens GSAP deterministas e nao-sobrepostos de micro zoom-in/zoom-out em #cid."""
+    if not cues or tl_dur < 0.35:
+        return []
+    seg_end = tl_start + tl_dur - 0.02
+    cur_t = max(tl_start, motion_end_t)
+    cur_scale = base_scale
+    tweens: list[str] = []
+
+    ordered = sorted(cues, key=lambda c: float(c["_tl_start"]))
+    for cue in ordered:
+        st = max(cur_t, float(cue["_tl_start"]))
+        if st >= seg_end - 0.14:
+            break
+        kind = str(cue.get("type", "pulse")).lower()
+        imm = ", immediateRender: false" if st > tl_start + 0.01 else ""
+
+        if kind in ("pulse", "punch", "in_out"):
+            peak = float(cue.get("scale", cue.get("peak", max(1.10, round(base_scale + 0.12, 3)))))
+            in_d = float(cue.get("in_dur", cue.get("duration_in", 0.32)))
+            hold_d = float(cue.get("hold_dur", cue.get("hold", 0.32)))
+            out_d = float(cue.get("out_dur", cue.get("duration_out", 0.40)))
+            end_s = float(cue.get("end_scale", base_scale))
+            avail = seg_end - st
+            total_req = in_d + hold_d + out_d
+            if total_req > avail and avail > 0.25:
+                k = avail / total_req
+                in_d, hold_d, out_d = max(0.10, in_d * k), max(0.0, hold_d * k), max(0.10, out_d * k)
+            ease_in = cue.get("ease_in", "power2.out")
+            ease_out = cue.get("ease_out", "power2.inOut")
+            tweens.append(
+                f"tlMain.to('#{cid}', {{ scale: {peak:.3f}, duration: {in_d:.2f}, ease: '{ease_in}'{imm} }}, {st:.2f});"
+            )
+            t_back = round(st + in_d + hold_d, 2)
+            if t_back < seg_end - 0.08:
+                tweens.append(
+                    f"tlMain.to('#{cid}', {{ scale: {end_s:.3f}, duration: {out_d:.2f}, ease: '{ease_out}', immediateRender: false }}, {t_back:.2f});"
+                )
+                cur_t = t_back + out_d
+                cur_scale = end_s
+            else:
+                cur_t = st + in_d
+                cur_scale = peak
+        elif kind in ("in", "ramp_in"):
+            target = float(cue.get("scale", cue.get("to", max(1.10, round(base_scale + 0.11, 3)))))
+            dur = float(cue.get("duration", 1.00 if kind == "ramp_in" else 0.42))
+            dur = min(max(0.12, dur), max(0.12, seg_end - st))
+            ease = cue.get("ease", "none" if kind == "ramp_in" else "power2.out")
+            tweens.append(
+                f"tlMain.to('#{cid}', {{ scale: {target:.3f}, duration: {dur:.2f}, ease: '{ease}'{imm} }}, {st:.2f});"
+            )
+            cur_t = st + dur
+            cur_scale = target
+        elif kind == "out":
+            target = float(cue.get("scale", cue.get("to", 1.00)))
+            from_s = float(cue.get("from", cur_scale))
+            dur = float(cue.get("duration", 0.36))
+            dur = min(max(0.12, dur), max(0.12, seg_end - st))
+            ease = cue.get("ease", "power2.out")
+            if abs(from_s - cur_scale) > 0.005:
+                tweens.append(
+                    f"tlMain.fromTo('#{cid}', {{ scale: {from_s:.3f} }}, {{ scale: {target:.3f}, duration: {dur:.2f}, ease: '{ease}'{imm} }}, {st:.2f});"
+                )
+            else:
+                tweens.append(
+                    f"tlMain.to('#{cid}', {{ scale: {target:.3f}, duration: {dur:.2f}, ease: '{ease}'{imm} }}, {st:.2f});"
+                )
+            cur_t = st + dur
+            cur_scale = target
+        elif kind == "snap_in":
+            target = float(cue.get("scale", cue.get("to", 1.10)))
+            tweens.append(f"tlMain.set('#{cid}', {{ scale: {target:.3f} }}, {st:.2f});")
+            cur_t = st + 0.04
+            cur_scale = target
+        elif kind == "snap_out":
+            target = float(cue.get("scale", cue.get("to", 1.00)))
+            tweens.append(f"tlMain.set('#{cid}', {{ scale: {target:.3f} }}, {st:.2f});")
+            cur_t = st + 0.04
+            cur_scale = target
+
+    return tweens
+
+
+def _fatiar_segmentos_para_split_bottom(
+    segments_eff: list[dict],
+    spec: dict,
+    crops_cfg: dict,
+) -> list[dict]:
+    """Garante que nenhum segmento 'full' tenha o rosto coberto/cortado por um split_top.
+
+    Sempre que um Cold Open Split, B-roll Split ou Meme split_top sobrepoe um segmento 'full',
+    divide automaticamente esse segmento na janela exata do split aplicando layout='split_bottom'
+    e crop adequado (para o rosto aparecer inteiro na metade inferior 880..1920).
+    """
+    if not bool(spec.get("auto_split_bottom", True)):
+        return segments_eff
+
+    # Mapa provisorio source->timeline para resolver src_at antes do corte final
+    prov_meta: list[dict] = []
+    t_cur = 0.0
+    for seg in segments_eff:
+        s0 = hms_para_segundos(seg["src_start"])
+        s1 = hms_para_segundos(seg["src_end"])
+        d = max(0.2, s1 - s0)
+        prov_meta.append({"srcStart": s0, "srcEnd": s1, "tlStart": t_cur, "duration": d, "ignoreSrcMap": bool(seg.get("ignore_src_map", False))})
+        t_cur += d
+    total_prov = t_cur
+
+    split_windows: list[tuple[float, float]] = []
+    co = spec.get("cold_open_split")
+    if co:
+        c_st = float(co.get("start", 0.0))
+        c_du = float(co["duration"])
+        split_windows.append((c_st, c_st + c_du))
+    for sp in spec.get("splits_broll", []):
+        st, du = _resolver_janela_editorial(sp, prov_meta, total_prov)
+        split_windows.append((st, st + du))
+    for mm in spec.get("memes", []):
+        if mm.get("mode", "split_top") != "fullscreen_blur":
+            st, du = _resolver_janela_editorial(mm, prov_meta, total_prov)
+            split_windows.append((st, st + du))
+
+    if not split_windows:
+        return segments_eff
+
+    # Mescla janelas sobrepostas/coladas
+    split_windows.sort()
+    merged: list[list[float]] = []
+    for a, b in split_windows:
+        if b - a < 0.15:
+            continue
+        if merged and a <= merged[-1][1] + 0.05:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+
+    default_split_crop = (
+        spec.get("split_crop")
+        or ("split_bottom" if "split_bottom" in crops_cfg else None)
+        or next((k for k in crops_cfg if "split_bot" in k), None)
+        or "default"
+    )
+
+    out: list[dict] = []
+    t_cur = 0.0
+    for seg in segments_eff:
+        s0 = hms_para_segundos(seg["src_start"])
+        s1 = hms_para_segundos(seg["src_end"])
+        d = max(0.2, s1 - s0)
+        tl0, tl1 = t_cur, t_cur + d
+        t_cur = tl1
+
+        if seg.get("layout", "full") != "full":
+            out.append(seg)
+            continue
+
+        overlaps = [(max(tl0, wa), min(tl1, wb)) for wa, wb in merged if min(tl1, wb) - max(tl0, wa) >= 0.15]
+        if not overlaps:
+            out.append(seg)
+            continue
+
+        # Quebra nos pontos exatos de entrada/saida de cada janela split_top
+        pontos = [tl0]
+        for oa, ob in overlaps:
+            if oa - pontos[-1] >= 0.12:
+                pontos.append(oa)
+            if ob - pontos[-1] >= 0.12:
+                pontos.append(ob)
+        if tl1 - pontos[-1] >= 0.12:
+            pontos.append(tl1)
+        elif len(pontos) >= 2:
+            pontos[-1] = tl1
+
+        split_crop_seg = seg.get("split_crop", default_split_crop)
+        part_idx = 0
+        for p0, p1 in zip(pontos[:-1], pontos[1:]):
+            if p1 - p0 < 0.12:
+                continue
+            part_idx += 1
+            src_a = round(s0 + (p0 - tl0), 3)
+            src_b = round(s0 + (p1 - tl0), 3)
+            mid_t = 0.5 * (p0 + p1)
+            in_split = any(oa <= mid_t <= ob for oa, ob in overlaps)
+            sub = dict(seg)
+            sub["id"] = f"{seg['id']}_s{part_idx}" if len(pontos) > 2 else seg["id"]
+            sub["src_start"] = src_a
+            sub["src_end"] = src_b
+            sub["_pause_cut"] = True
+            if in_split:
+                sub["layout"] = "split_bottom"
+                sub["crop"] = split_crop_seg
+                sub["camera_motion"] = "none"
+                sub["base_scale"] = 1.00
+            elif part_idx > 1 and sub.get("camera_motion") in ("zoom_out", "zoom_in"):
+                sub["camera_motion"] = "none"
+            out.append(sub)
+
+    return out
+
+
+def construir_projeto_editorial(
+    spec: dict,
+    proj_dir: Path,
+    limpar_tmp: bool = True,
+    base_dir: Path | None = None,
+) -> dict:
+    """Modo 3: Padrao Editorial Alto-Contraste (podcasts, entrevistas, IRL e conversas 60-90s)."""
+    ffmpeg = localizar_binario("ffmpeg")
+    proj_dir = proj_dir.resolve()
+    assets_dir = proj_dir / "assets"
+    clips_dir = assets_dir / "clips"
+    fonts_out = assets_dir / "fonts"
+    sfx_out = assets_dir / "sfx"
+    tmp_dir = proj_dir / "_tmp"
+    for d in (clips_dir, fonts_out, sfx_out, tmp_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    shutil.copy2(FONTS_DIR / "Montserrat-ExtraBold.ttf", fonts_out / "Montserrat-ExtraBold.ttf")
+    shutil.copy2(FONTS_DIR / "Anton-Regular.ttf", fonts_out / "Anton-Regular.ttf")
+    if (FONTS_DIR / "SegoeUIEmoji.ttf").exists():
+        shutil.copy2(FONTS_DIR / "SegoeUIEmoji.ttf", fonts_out / "SegoeUIEmoji.ttf")
+
+    # 1. Resolver video fonte
+    src_raw = spec["source"]
+    src_video = Path(src_raw)
+    if not src_video.exists() and base_dir is not None and (base_dir / src_raw).exists():
+        src_video = (base_dir / src_raw).resolve()
+    if not src_video.exists():
+        dl_s = hms_para_segundos(spec["source_start"]) if "source_start" in spec else None
+        dl_e = hms_para_segundos(spec["source_end"]) if "source_end" in spec else None
+        src_video = tmp_dir / "source_arc.mp4"
+        baixar_ou_recortar_trecho(src_raw, dl_s, dl_e, src_video)
+
+    _, W, H = medir_midia(src_video)
+    crops_cfg = dict(spec.get("crops", {}))
+    frame_style = str(spec.get("frame_style", "vertical")).strip()
+    is_sq = frame_style == "square_rounded"
+    sq_size = int(spec.get("square_size", 1020))
+    sq_left = int(spec.get("square_left", (CANVAS_W - sq_size) // 2))
+    sq_top = int(spec.get("square_top", 445))
+    sq_rad = int(spec.get("square_radius", 72))
+    sq_half = sq_size // 2
+    frame_cfg = {
+        "style": frame_style,
+        "size": sq_size,
+        "left": sq_left,
+        "top": sq_top,
+        "radius": sq_rad,
+        "half": sq_half,
+    }
+    full_w_eff = sq_size if is_sq else CANVAS_W
+    full_h_eff = sq_size if is_sq else CANVAS_H
+    split_bot_w_eff = sq_size if is_sq else 1080
+    split_bot_h_eff = (sq_size - sq_half) if is_sq else 1040
+    default_full = f"scale={full_w_eff}:{full_h_eff}:force_original_aspect_ratio=increase,crop={full_w_eff}:{full_h_eff},setsar=1"
+    default_split_bot = f"scale={split_bot_w_eff}:{split_bot_h_eff}:force_original_aspect_ratio=increase,crop={split_bot_w_eff}:{split_bot_h_eff},setsar=1"
+    default_bw = f"crop={min(W, H)}:{min(W, H)}:{max(0, (W - min(W, H)) // 2)}:{max(0, (H - min(W, H)) // 2)},scale=800:800"
+
+    # 1B. Carregar transcricao uma unica vez e remover pausas de fala se habilitado
+    pause_cfg = spec.get("pause_removal")
+    need_transcript = (
+        bool(pause_cfg)
+        or any(bool(s.get("remove_pauses", False)) for s in spec["segments"])
+        or not spec.get("caption_groups")
+    )
+    src_words: list[dict] = []
+    if need_transcript:
+        _, src_words = _carregar_tr_editorial(spec, src_video, base_dir)
+
+    segments_eff, pause_stats = remover_pausas_segmentos(spec["segments"], src_words, pause_cfg)
+    segments_eff = _fatiar_segmentos_para_split_bottom(segments_eff, spec, crops_cfg)
+    afade_on_pause = bool((pause_cfg or {}).get("afade_edges", True)) if isinstance(pause_cfg, dict) else True
+
+    # 2. Cortar segmentos e normalizar (-14 LUFS, 30 fps, -g 15)
+    meta_clips: list[dict] = []
+    video_tags: list[str] = []
+    motion_tweens: list[str] = []
+    t_cursor = 0.0
+
+    for seg in segments_eff:
+        cid = seg["id"]
+        s0 = hms_para_segundos(seg["src_start"])
+        s1 = hms_para_segundos(seg["src_end"])
+        dur_req = max(0.2, s1 - s0)
+        layout = seg.get("layout", "full")
+        crop_key = seg.get("crop", "default")
+        vf_base = crops_cfg.get(crop_key, crop_key if "crop=" in crop_key or "scale=" in crop_key else (default_split_bot if layout == "split_bottom" else default_full))
+        if "format=yuv420p" not in vf_base:
+            vf_base = f"{vf_base},format=yuv420p"
+
+        raw_out = tmp_dir / f"{cid}_raw.mp4"
+        norm_out = clips_dir / f"{cid}.mp4"
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-v", "error",
+                "-ss", f"{s0:.3f}", "-i", str(src_video), "-t", f"{dur_req:.3f}",
+                "-vf", vf_base,
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-r", str(FPS), "-g", "15",
+                "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                str(raw_out),
+            ],
+            check=True,
+        )
+        af_norm = "loudnorm=I=-14:TP=-1.5:LRA=11"
+        if afade_on_pause and seg.get("_pause_cut"):
+            raw_dur, _, _ = medir_midia(raw_out)
+            fade_out_st = max(0.04, raw_dur - 0.015)
+            af_norm = f"{af_norm},afade=t=in:st=0:d=0.012,afade=t=out:st={fade_out_st:.3f}:d=0.014"
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-v", "error",
+                "-i", str(raw_out),
+                "-af", af_norm,
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
+                str(norm_out),
+            ],
+            check=True,
+        )
+        real_dur, _, _ = medir_midia(norm_out)
+        tl_start = round(t_cursor, 2)
+        tl_dur = round(real_dur, 2)
+        cam_motion = seg.get("camera_motion", "none")
+        base_scale = float(seg.get("base_scale", 1.00))
+        zoom_origin = str(seg.get("zoom_origin", "50% 34%"))
+        seg_local_mzs = list(seg.get("micro_zooms", []))
+        has_motion = (cam_motion != "none") or abs(base_scale - 1.0) > 0.005 or bool(seg_local_mzs) or bool(spec.get("micro_zooms"))
+        overflow_attr = ' data-layout-allow-overflow' if has_motion else ""
+        origin_css = f"transform-origin:{zoom_origin};" if has_motion else ""
+        seg_muted = bool(seg.get("muted", False))
+        audio_attr = "muted" if seg_muted else 'data-has-audio="true"'
+        if layout == "split_bottom":
+            sb_top = sq_half if is_sq else 880
+            vid_tag = (
+                f'<div style="position:absolute;left:0;top:{sb_top}px;width:{split_bot_w_eff}px;height:{split_bot_h_eff}px;overflow:hidden;z-index:2;">'
+                f'<video id="{cid}" class="clip" src="assets/clips/{cid}.mp4" '
+                f'data-start="{tl_start:.2f}" data-duration="{tl_dur:.2f}" data-track-index="1" '
+                f'{audio_attr}{overflow_attr} playsinline '
+                f'style="position:absolute;inset:0;width:{split_bot_w_eff}px;height:{split_bot_h_eff}px;object-fit:cover;{origin_css}"></video></div>'
+            )
+        else:
+            vid_tag = (
+                f'<video id="{cid}" class="clip" src="assets/clips/{cid}.mp4" '
+                f'data-start="{tl_start:.2f}" data-duration="{tl_dur:.2f}" data-track-index="1" '
+                f'{audio_attr}{overflow_attr} playsinline '
+                f'style="position:absolute;inset:0;width:{full_w_eff}px;height:{full_h_eff}px;object-fit:cover;z-index:1;{origin_css}"></video>'
+            )
+        video_tags.append(vid_tag)
+        motion_end_t = tl_start
+        if cam_motion in ("zoom_out", "zoom_in"):
+            default_from = 1.14 if cam_motion == "zoom_out" else base_scale
+            default_to = base_scale if cam_motion == "zoom_out" else round(base_scale + 0.10, 3)
+            m_from = float(seg.get("motion_from", default_from))
+            m_to = float(seg.get("motion_to", default_to))
+            raw_mdur = seg.get("motion_dur", 0.85)
+            m_dur = max(0.15, tl_dur - 0.02) if raw_mdur == "full" else min(max(0.15, float(raw_mdur)), max(0.20, tl_dur - 0.02))
+            ease = "power2.out" if cam_motion == "zoom_out" else "none"
+            motion_tweens.append(
+                f"tlMain.fromTo('#{cid}', {{ scale: {m_from:.3f} }}, {{ scale: {m_to:.3f}, duration: {m_dur:.2f}, ease: '{ease}' }}, {tl_start:.2f});"
+            )
+            motion_end_t = round(tl_start + m_dur + 0.04, 2)
+            base_scale = m_to
+        elif abs(base_scale - 1.0) > 0.005:
+            motion_tweens.append(f"tlMain.set('#{cid}', {{ scale: {base_scale:.3f} }}, {tl_start:.2f});")
+
+        meta_clips.append(
+            {
+                "id": cid,
+                "file": f"assets/clips/{cid}.mp4",
+                "srcStart": s0,
+                "srcEnd": s1,
+                "tlStart": tl_start,
+                "duration": tl_dur,
+                "layout": layout,
+                "cameraMotion": cam_motion,
+                "baseScale": base_scale,
+                "motionEndT": motion_end_t,
+                "pauseCut": bool(seg.get("_pause_cut", False)),
+                "ignoreSrcMap": bool(seg.get("ignore_src_map", False)),
+                "suppressCaptions": bool(seg.get("suppress_captions", False)),
+                "_localMicroZooms": seg_local_mzs,
+            }
+        )
+        t_cursor = round(tl_start + tl_dur, 2)
+
+    total_dur = t_cursor
+
+    # 2B. Aplicar Micro Zoom-In / Zoom-Out em momentos especificos (locais no segmento ou globais em spec['micro_zooms'])
+    mz_por_clip: dict[str, list[dict]] = {m["id"]: [] for m in meta_clips}
+    for seg_m in meta_clips:
+        for cue in seg_m.get("_localMicroZooms", []):
+            c = dict(cue)
+            if c.get("start") is not None:
+                c["_tl_start"] = float(c["start"]) if float(c["start"]) >= seg_m["tlStart"] else (seg_m["tlStart"] + float(c["start"]))
+            elif c.get("offset") is not None:
+                c["_tl_start"] = seg_m["tlStart"] + float(c["offset"])
+            elif c.get("src_at") is not None:
+                c["_tl_start"] = _resolver_tempo_src_para_tl(hms_para_segundos(c["src_at"]), meta_clips, total_dur)
+            else:
+                c["_tl_start"] = seg_m["tlStart"] + 0.15
+            mz_por_clip[seg_m["id"]].append(c)
+
+    for cue in spec.get("micro_zooms", []):
+        c = dict(cue)
+        if c.get("start") is not None:
+            tl_t = float(c["start"])
+        elif c.get("src_at") is not None:
+            tl_t = _resolver_tempo_src_para_tl(hms_para_segundos(c["src_at"]), meta_clips, total_dur)
+        else:
+            continue
+        c["_tl_start"] = tl_t
+        for seg_m in meta_clips:
+            if seg_m["tlStart"] - 0.05 <= tl_t < (seg_m["tlStart"] + seg_m["duration"] - 0.18):
+                mz_por_clip[seg_m["id"]].append(c)
+                break
+
+    for seg_m in meta_clips:
+        cues = mz_por_clip.get(seg_m["id"], [])
+        if cues:
+            motion_tweens.extend(
+                _emitir_micro_zoom_tweens(
+                    seg_m["id"],
+                    seg_m["tlStart"],
+                    seg_m["duration"],
+                    seg_m["baseScale"],
+                    seg_m["motionEndT"],
+                    cues,
+                )
+            )
+        seg_m.pop("_localMicroZooms", None)
+
+    # 3. Preparar retratos P&B (Cold Open + Cards)
+    cold_open_cfg = spec.get("cold_open_split")
+    cold_open_out = None
+    if cold_open_cfg:
+        cold_open_out = dict(cold_open_cfg)
+        bw_path = assets_dir / "cold_open_bw.png"
+        _preparar_retrato_bw(
+            ffmpeg=ffmpeg, src_video=src_video, dest_png=bw_path,
+            item_cfg=cold_open_out, default_crop=default_bw, base_dir=base_dir,
+        )
+        cold_open_out["photo_rel"] = "assets/cold_open_bw.png"
+
+    cards_out: list[dict] = []
+    for idx, c in enumerate(spec.get("cards_bw", [])):
+        item = dict(c)
+        c_st, c_dur = _resolver_janela_editorial(item, meta_clips, total_dur)
+        item["start"] = c_st
+        item["duration"] = c_dur
+        cid = item.get("id") or f"card-editorial-bw-{idx + 1}"
+        fname = f"{cid.replace('-', '_')}_bw.png"
+        _preparar_retrato_bw(
+            ffmpeg=ffmpeg, src_video=src_video, dest_png=assets_dir / fname,
+            item_cfg=item, default_crop=default_bw, base_dir=base_dir,
+        )
+        item["id"] = cid
+        item["photo_rel"] = f"assets/{fname}"
+        cards_out.append(item)
+
+    # 4. Preparar B-rolls (Splits 50/50 e Fullscreen)
+    splits_out: list[dict] = []
+    for idx, sp in enumerate(spec.get("splits_broll", [])):
+        item = dict(sp)
+        s_st, s_dur = _resolver_janela_editorial(item, meta_clips, total_dur)
+        item["start"] = s_st
+        item["duration"] = s_dur
+        cid = item.get("id") or f"split-broll-{idx + 1}"
+        orig = _resolver_midia_editorial(item["media_path"], base_dir)
+        m_rel, is_img = _preparar_broll_editorial(
+            ffmpeg=ffmpeg, orig=orig, dest_rel_base=f"broll_{cid.replace('-', '_')}",
+            assets_dir=assets_dir, w=sq_size if is_sq else 1080, h=sq_half if is_sq else 880, dur=s_dur,
+            src_start=hms_para_segundos(item.get("src_start", 0.0)),
+            src_end=hms_para_segundos(item["src_end"]) if item.get("src_end") is not None else None,
+            vf_override=item.get("crop_vf"),
+            fit_mode=item.get("fit_mode", "cover"),
+        )
+        item["id"] = cid
+        item["media_rel"] = m_rel
+        item["is_img"] = is_img
+        splits_out.append(item)
+
+    broll_full_canvas = bool(spec.get("broll_full_canvas", False))
+    brolls_full_out: list[dict] = []
+    for idx, bf in enumerate(spec.get("brolls_fullscreen", [])):
+        item = dict(bf)
+        b_st, b_dur = _resolver_janela_editorial(item, meta_clips, total_dur)
+        item["start"] = b_st
+        item["duration"] = b_dur
+        use_fc = bool(item.get("full_canvas", broll_full_canvas))
+        item["full_canvas"] = use_fc
+        cid = item.get("id") or f"broll-full-{idx + 1}"
+        orig = _resolver_midia_editorial(item["media_path"], base_dir)
+        m_rel, is_img = _preparar_broll_editorial(
+            ffmpeg=ffmpeg, orig=orig, dest_rel_base=f"broll_{cid.replace('-', '_')}",
+            assets_dir=assets_dir, w=CANVAS_W if use_fc else full_w_eff, h=CANVAS_H if use_fc else full_h_eff, dur=b_dur,
+            src_start=hms_para_segundos(item.get("src_start", 0.0)),
+            src_end=hms_para_segundos(item["src_end"]) if item.get("src_end") is not None else None,
+            vf_override=item.get("crop_vf"),
+            fit_mode=item.get("fit_mode", "cover"),
+        )
+        item["id"] = cid
+        item["media_rel"] = m_rel
+        item["is_img"] = is_img
+        brolls_full_out.append(item)
+
+    memes_out: list[dict] = []
+    for idx, mm in enumerate(spec.get("memes", [])):
+        item = dict(mm)
+        m_st, m_dur = _resolver_janela_editorial(item, meta_clips, total_dur)
+        item["start"] = m_st
+        item["duration"] = m_dur
+        raw_id = item.get("id") or f"ironia-{idx + 1}"
+        cid = raw_id if raw_id.startswith("meme-") else f"meme-{raw_id}"
+        mode = item.get("mode", "split_top")
+        orig = _resolver_midia_editorial(item["media_path"], base_dir)
+        m_rel, is_img = _preparar_meme_editorial(
+            ffmpeg=ffmpeg, orig=orig, dest_rel_base=cid.replace("-", "_"),
+            assets_dir=assets_dir, mode=mode, dur=m_dur,
+            src_start=hms_para_segundos(item.get("src_start", 0.0)),
+            src_end=hms_para_segundos(item["src_end"]) if item.get("src_end") is not None else None,
+            keep_audio=bool(item.get("keep_audio", False)),
+            vf_override=item.get("crop_vf"),
+            fit_mode=item.get("fit_mode"),
+            split_w=sq_size if is_sq else 1080,
+            split_h=sq_half if is_sq else 880,
+            full_w=full_w_eff,
+            full_h=full_h_eff,
+        )
+        item["id"] = cid
+        item["mode"] = mode
+        item["media_rel"] = m_rel
+        item["is_img"] = is_img
+        memes_out.append(item)
+
+    # 5. Transcricao e Legendas Palavra-a-Palavra com destaque red_words
+    if spec.get("caption_groups"):
+        caption_groups = spec["caption_groups"]
+    else:
+
+        remapped_words = []
+        for ew in spec.get("extra_caption_words", []):
+            et = (ew.get("word") or ew.get("text") or "").strip()
+            if et:
+                remapped_words.append({
+                    "text": et.upper(),
+                    "start": round(float(ew["start"]), 3),
+                    "end": round(float(ew["end"]), 3),
+                })
+        for seg_m in meta_clips:
+            if seg_m["suppressCaptions"]:
+                continue
+            s0, s1, tl0, seg_dur = seg_m["srcStart"], seg_m["srcEnd"], seg_m["tlStart"], seg_m["duration"]
+            for w in src_words:
+                ws, we = float(w["start"]), float(w["end"])
+                w_mid = 0.5 * (ws + we)
+                if s0 <= w_mid < s1:
+                    tl_s = max(tl0, round(tl0 + (ws - s0), 3))
+                    tl_e = min(round(tl0 + seg_dur, 3), round(max(tl_s + 0.08, tl0 + (we - s0)), 3))
+                    if tl_e <= tl_s:
+                        continue
+                    txt = (w.get("word") or w.get("text") or "").strip()
+                    if not txt:
+                        continue
+                    if remapped_words and txt[0] in ("%", ",", ".", "!", "?", ";", ":", "-"):
+                        remapped_words[-1]["text"] += txt.upper()
+                        remapped_words[-1]["end"] = max(remapped_words[-1]["end"], tl_e)
+                    else:
+                        remapped_words.append({"text": txt.upper(), "start": tl_s, "end": tl_e})
+
+        remapped_words.sort(key=lambda x: x["start"])
+
+        caption_groups = agrupar_legendas(remapped_words, total_dur, max_end=max(0.2, total_dur - 0.10))
+        red_norm = {_norm_token_editorial(rw) for rw in spec.get("red_words", []) if _norm_token_editorial(rw)}
+        if red_norm:
+            for grp in caption_groups:
+                for w in grp.get("words", []):
+                    if _norm_token_editorial(w["text"]) in red_norm:
+                        w["tone"] = "red"
+
+    (proj_dir / "timeline_meta.json").write_text(
+        json.dumps({"clips": meta_clips, "captions": caption_groups, "pause_stats": pause_stats}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    callouts_out: list[dict] = []
+    for co in spec.get("callouts", []):
+        co_i = dict(co)
+        c_st, c_dur = _resolver_janela_editorial(co_i, meta_clips, total_dur)
+        co_i["start"] = c_st
+        co_i["duration"] = c_dur
+        callouts_out.append(co_i)
+
+    # 6. Escrever Sub-composicoes
+    persistent_hook = spec.get("persistent_hook")
+    if isinstance(persistent_hook, dict) and persistent_hook.get("logo_path"):
+        persistent_hook = dict(persistent_hook)
+        logo_orig = _resolver_midia_editorial(persistent_hook["logo_path"], base_dir)
+        logo_dest = assets_dir / f"hook_logo{logo_orig.suffix.lower() or '.png'}"
+        shutil.copy2(logo_orig, logo_dest)
+        persistent_hook["logo_rel"] = f"assets/{logo_dest.name}"
+    comp_hosts = _escrever_subcomposicoes_editorial(
+        proj_dir / "compositions",
+        cold_open=cold_open_out,
+        persistent_hook=persistent_hook,
+        cards_bw=cards_out,
+        splits_broll=splits_out,
+        brolls_full=brolls_full_out,
+        memes=memes_out,
+        callouts=callouts_out,
+        captions_groups=caption_groups,
+        captions_dur=total_dur,
+        captions_y=int(spec.get("captions_y", 1545 if is_sq else 1120)),
+        frame_cfg=frame_cfg,
+    )
+
+    # 7. SFX pontuais (track 4) e BGM continuo em loop (track 5)
+    audio_tags: list[str] = []
+    for idx, item in enumerate(spec.get("audio", [])):
+        aid = item.get("id") or f"sfx-{idx + 1}"
+        src_name = item["src"]
+        cand_local = Path(src_name)
+        if not cand_local.exists() and base_dir is not None and (base_dir / src_name).exists():
+            cand_local = (base_dir / src_name).resolve()
+        cand_kit = SFX_DIR / src_name
+        origem = cand_local if cand_local.exists() else cand_kit
+        if not origem.exists():
+            raise FileNotFoundError(f"Arquivo de audio nao encontrado: {src_name}")
+        dest_audio = sfx_out / origem.name
+        if not dest_audio.exists():
+            shutil.copy2(origem, dest_audio)
+        dur_a, _, _ = medir_midia(dest_audio)
+        if item.get("start") is not None:
+            st = float(item["start"])
+        elif item.get("src_at") is not None:
+            st = _resolver_tempo_src_para_tl(hms_para_segundos(item["src_at"]), meta_clips, total_dur)
+        else:
+            raise KeyError(f"Audio sem 'start' nem 'src_at': {item!r}")
+        du = min(dur_a, float(item.get("duration", dur_a)), max(0.2, total_dur - st))
+        vol = float(item.get("volume", 0.32))
+        trk = int(item.get("track", 4))
+        fi = f' data-fade-in="{float(item["fade_in"]):.2f}"' if "fade_in" in item else ""
+        fo = f' data-fade-out="{float(item["fade_out"]):.2f}"' if "fade_out" in item else ""
+        audio_tags.append(
+            f'<audio id="{aid}" class="clip" src="assets/sfx/{dest_audio.name}" '
+            f'data-start="{st:.2f}" data-duration="{du:.2f}" data-track-index="{trk}" '
+            f'data-volume="{vol:.2f}"{fi}{fo}></audio>'
+        )
+
+    bgm_cfg = spec.get("bgm")
+    if bgm_cfg:
+        b_src_raw = bgm_cfg.get("src", "chase_loop.mp3")
+        cand_b = Path(b_src_raw)
+        if not cand_b.exists() and base_dir is not None and (base_dir / b_src_raw).exists():
+            cand_b = (base_dir / b_src_raw).resolve()
+        origem_b = cand_b if cand_b.exists() else (SFX_DIR / b_src_raw)
+        if not origem_b.exists():
+            raise FileNotFoundError(f"Arquivo de BGM nao encontrado: {b_src_raw}")
+        bgm_bed = sfx_out / "bgm_bed.mp3"
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-v", "error",
+                "-stream_loop", "-1", "-i", str(origem_b),
+                "-t", f"{total_dur + 1.0:.2f}",
+                "-c:a", "libmp3lame", "-q:a", "4",
+                str(bgm_bed),
+            ],
+            check=True,
+        )
+        b_vol = float(bgm_cfg.get("volume", 0.06))
+        b_fi = float(bgm_cfg.get("fade_in", 0.25))
+        b_fo = float(bgm_cfg.get("fade_out", 0.60))
+        audio_tags.append(
+            f'<audio id="bgm-bed" class="clip" src="assets/sfx/bgm_bed.mp3" '
+            f'data-start="0.00" data-duration="{total_dur:.2f}" data-track-index="5" '
+            f'data-volume="{b_vol:.2f}" data-fade-in="{b_fi:.2f}" data-fade-out="{b_fo:.2f}"></audio>'
+        )
+
+    # 8. Montar index.html raiz editavel
+    vars_list = [
+        {"id": "color-ground", "type": "color", "label": "Fundo Solido Editorial", "default": "#0D0E12"},
+        {"id": "color-ink", "type": "color", "label": "Texto Creme", "default": "#F4EFE6"},
+        {"id": "color-accent", "type": "color", "label": "Destaque Ouro", "default": "#FFE500"},
+        {"id": "color-danger", "type": "color", "label": "Vermelho Perda/Alerta", "default": "#E51A2E"},
+    ]
+    if cold_open_out:
+        vars_list.append({"id": "hook-line-1", "type": "string", "label": "Titulo Topo 1", "default": cold_open_out.get("line1", "")})
+        vars_list.append({"id": "hook-line-2", "type": "string", "label": "Titulo Topo 2", "default": cold_open_out.get("line2", "")})
+    elif persistent_hook:
+        vars_list.append({"id": "hook-line-1", "type": "string", "label": "Gancho Persistente 1", "default": persistent_hook.get("line1", "")})
+        vars_list.append({"id": "hook-line-2", "type": "string", "label": "Gancho Persistente 2", "default": persistent_hook.get("line2", "")})
+    vars_attr = json.dumps(vars_list, ensure_ascii=False).replace('"', "&quot;")
+    titulo_doc = _html_esc(spec.get("title", "Corte Editorial Alto-Contraste"))
+
+    nl = "\n    "
+    if motion_tweens:
+        motion_tweens.append(f"tlMain.set({{}}, {{}}, {total_dur:.2f});")
+    motion_js = (nl + nl.join(motion_tweens)) if motion_tweens else ""
+    stage_html = (
+        f'<div id="square-stage" style="position:absolute;left:{sq_left}px;top:{sq_top}px;'
+        f'width:{sq_size}px;height:{sq_size}px;border-radius:{sq_rad}px;overflow:hidden;'
+        f'background:#000000;z-index:2;">\n      {nl.join(video_tags)}\n    </div>'
+    ) if is_sq else nl.join(video_tags)
+    root_html = f"""<!DOCTYPE html>
+<html lang="pt-BR" data-composition-variables="{vars_attr}">
+<head>
+  <meta charset="utf-8">
+  <title>{titulo_doc}</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <style>
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    html, body {{ width: 1080px; height: 1920px; overflow: hidden; background: #000000; }}
+    #root {{ position: relative; width: 1080px; height: 1920px; background: #000000; overflow: hidden; }}
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="{total_dur:.2f}" data-width="1080" data-height="1920">
+    {stage_html}
+    {nl.join(comp_hosts)}
+    {nl.join(audio_tags)}
+  </div>
+  <script>
+    const tlMain = gsap.timeline({{ paused: true }});{motion_js}
+    window.__timelines = window.__timelines || {{}};
+    window.__timelines['main'] = tlMain;
+  </script>
+</body>
+</html>
+"""
+    index_path = proj_dir / "index.html"
+    index_path.write_text(root_html, encoding="utf-8")
+
+    if limpar_tmp:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    return {
+        "projeto_hyperframes": str(proj_dir),
+        "index_html": str(index_path),
+        "duracao_total_s": total_dur,
+        "segmentos": len(meta_clips),
+        "pausas_removidas": pause_stats,
+        "grupos_legenda": len(caption_groups),
+        "subcomposicoes": len(comp_hosts),
+    }
+
+
+def cmd_editorial(args: argparse.Namespace) -> None:
+    spec_path = Path(args.spec).resolve()
+    spec = json.loads(spec_path.read_text(encoding="utf-8-sig"))
+    res = construir_projeto_editorial(spec, Path(args.saida_dir), limpar_tmp=not args.manter_tmp, base_dir=spec_path.parent)
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
 
@@ -3180,14 +4920,96 @@ def cmd_self_test(args: argparse.Namespace) -> None:
     p_hybrid = base / "test_hybrid"
     res_hyb = construir_projeto_hibrido(spec_hybrid, p_hybrid, limpar_tmp=True)
 
-    print(json.dumps({"batch": str(p_batch), "hybrid": res_hyb}, ensure_ascii=False, indent=2))
+    # 3) Teste Editorial Alto-Contraste completo (Modo 3)
+    broll_test = base / "synth_broll_16x9.mp4"
+    subprocess.run(
+        [
+            ffmpeg, "-y", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=4",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "30", "-g", "15",
+            str(broll_test),
+        ],
+        check=True,
+    )
+    spec_editorial = {
+        "title": "Self-Test Editorial Alto-Contraste",
+        "source": str(src_16x9),
+        "transcript": str(tr_path),
+        "crops": {
+            "cam_full": "crop=608:1080:656:0,scale=1080:1920,setsar=1",
+            "cam_split": "crop=608:585:656:0,scale=1080:1040,setsar=1",
+        },
+        "segments": [
+            {"id": "clip01_open", "src_start": 0.2, "src_end": 2.4, "crop": "cam_split", "layout": "split_bottom"},
+            {"id": "clip02_main", "src_start": 3.8, "src_end": 8.0, "crop": "cam_full", "layout": "full"},
+            {"id": "clip03_split", "src_start": 8.0, "src_end": 10.6, "crop": "cam_split", "layout": "split_bottom"},
+            {"id": "clip04_end", "src_start": 10.6, "src_end": 13.8, "crop": "cam_full", "layout": "full"},
+        ],
+        "red_words": ["CORVETTE", "DOLARES", "RUIM"],
+        "cold_open_split": {
+            "start": 0.0,
+            "duration": 2.20,
+            "line1": "PIX DE R$ 100...",
+            "line2": "RECEBE R$ 80",
+            "icon": "pix",
+            "extract_bw_at_sec": 1.0,
+        },
+        "cards_bw": [
+            {
+                "id": "card-editorial-bw",
+                "start": 2.60,
+                "duration": 2.60,
+                "title": "TESTE • SPLIT PAYMENT",
+                "stat": "IMPOSTO NA FONTE",
+                "extract_bw_at_sec": 5.0,
+            }
+        ],
+        "splits_broll": [
+            {
+                "id": "split-arquivo",
+                "start": 6.40,
+                "duration": 2.60,
+                "media_path": str(broll_test),
+                "stat": "R$ 0,20 • 2013",
+                "credit": "ARQUIVO • TESTE",
+            }
+        ],
+        "brolls_fullscreen": [
+            {
+                "id": "broll-full-ctx",
+                "start": 9.00,
+                "duration": 1.20,
+                "media_path": str(broll_test),
+            }
+        ],
+        "callouts": [
+            {
+                "id": "callout-pix",
+                "start": 9.30,
+                "duration": 2.70,
+                "icon": "pix",
+                "left_text": "R$ 100",
+                "right_text": "R$ 80",
+                "right_tone": "danger",
+            }
+        ],
+        "audio": [
+            {"id": "sfx-open-hit", "src": "impact_bass.mp3", "start": 0.00, "duration": 1.40, "volume": 0.32, "track": 4},
+            {"id": "sfx-pix-pop", "src": "pop.mp3", "start": 9.35, "duration": 0.55, "volume": 0.36, "track": 4},
+        ],
+        "bgm": {"src": "chase_loop.mp3", "volume": 0.06, "fade_in": 0.25, "fade_out": 0.60},
+    }
+    p_editorial = base / "test_editorial"
+    res_ed = construir_projeto_editorial(spec_editorial, p_editorial, limpar_tmp=True)
+
+    print(json.dumps({"batch": str(p_batch), "hybrid": res_hyb, "editorial": res_ed}, ensure_ascii=False, indent=2))
 
 
 # =====================================================================
 # 10. Parser CLI Principal
 # =====================================================================
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Motor unificado Cutter Pipeline (Geracao 1: Lote | Geracao 2: Hibrido Narrativo).")
+    ap = argparse.ArgumentParser(description="Motor unificado Cutter Pipeline (Modo 1: Lote | Modo 2: Hibrido Narrativo | Modo 3: Editorial Alto-Contraste).")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("doctor", help="Diagnostica Python, CUDA, FFmpeg, YuNet, Chrome e HyperFrames CLI.")
@@ -3247,11 +5069,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_hyb.add_argument("--manter-tmp", action="store_true")
     p_hyb.add_argument("--saida-dir", required=True, help="Diretorio do projeto HyperFrames (ex: edicao/hf_meu-corte)")
 
+    p_ed = sub.add_parser("editorial", help="Modo 3 (Padrao Editorial Alto-Contraste): podcasts, entrevistas e IRL 60-90s.")
+    p_ed.add_argument("--spec", required=True, help="Caminho para o editorial_spec.json")
+    p_ed.add_argument("--manter-tmp", action="store_true")
+    p_ed.add_argument("--saida-dir", required=True, help="Diretorio do projeto HyperFrames (ex: edicao/hf_meu-corte)")
+
     p_seo = sub.add_parser("seo-txt", help="Gera o arquivo .txt padronizado com SEO para Shorts, Reels e TikTok.")
     p_seo.add_argument("--json", required=True)
     p_seo.add_argument("-o", "--output", required=True)
 
-    p_st = sub.add_parser("self-test", help="Gera projetos de teste para os modos Batch e Hybrid.")
+    p_st = sub.add_parser("self-test", help="Gera projetos de teste para os modos Batch, Hybrid e Editorial.")
     p_st.add_argument("--saida-dir", required=True)
 
     return ap
@@ -3270,6 +5097,7 @@ def main() -> None:
         "batch": cmd_batch,
         "batch-top": cmd_batch_top,
         "hybrid": cmd_hybrid,
+        "editorial": cmd_editorial,
         "seo-txt": cmd_seo_txt,
         "self-test": cmd_self_test,
     }

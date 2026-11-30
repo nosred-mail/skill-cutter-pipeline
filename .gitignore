@@ -24,6 +24,18 @@ _tmp*/
 *.avi
 *.m4a
 
+# Credenciais, segredos e cookies (NUNCA versionar)
+.env
+.env.*
+cookies.txt
+*.key
+*.pem
+credentials*.json
+client_secret*.json
+
+# Fontes proprietarias do sistema operacional (opcionais localmente)
+assets/fonts/SegoeUIEmoji.ttf
+
 # Sistema operacional
 .DS_Store
 Thumbs.db

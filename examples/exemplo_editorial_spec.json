@@ -1,0 +1,176 @@
+{
+  "title": "Raul Sena — Split Payment e o Pix de R$ 100 por R$ 80",
+  "source": "references/flow-raul-sena/src_flow_full.mp4",
+  "transcript": "references/flow-raul-sena/transcript.json",
+  "idioma": "pt",
+  "captions_y": 1120,
+  "crops": {
+    "raul": "crop=640:1080:820:0,scale=1080:1920,setsar=1",
+    "igor": "crop=608:1080:660:0,scale=1080:1920,setsar=1",
+    "raul_split_bottom": "crop=640:616:820:0,scale=1080:1040,setsar=1"
+  },
+  "segments": [
+    {
+      "id": "clip01_cold_open",
+      "src_start": 63.33,
+      "src_end": 66.00,
+      "crop": "raul_split_bottom",
+      "layout": "split_bottom"
+    },
+    {
+      "id": "clip02_raul_irrita",
+      "src_start": 2.90,
+      "src_end": 9.50,
+      "crop": "raul",
+      "layout": "full"
+    },
+    {
+      "id": "clip03_igor_split",
+      "src_start": 9.50,
+      "src_end": 12.90,
+      "crop": "igor",
+      "layout": "full"
+    },
+    {
+      "id": "clip04_raul_lei",
+      "src_start": 12.90,
+      "src_end": 32.30,
+      "crop": "raul",
+      "layout": "full"
+    },
+    {
+      "id": "clip05_igor_2013",
+      "src_start": 32.30,
+      "src_end": 35.73,
+      "crop": "igor",
+      "layout": "split_bottom"
+    },
+    {
+      "id": "clip06_raul_taxi",
+      "src_start": 35.73,
+      "src_end": 49.23,
+      "crop": "raul",
+      "layout": "full"
+    },
+    {
+      "id": "clip07_raul_pix_fim",
+      "src_start": 49.23,
+      "src_end": 87.23,
+      "crop": "raul",
+      "layout": "full"
+    }
+  ],
+  "red_words": [
+    "R$ 80",
+    "80",
+    "IRRITA",
+    "IRRITAR",
+    "SPLIT",
+    "PAYMENT",
+    "MERDA",
+    "SONEGAÇÃO",
+    "CAOS",
+    "20",
+    "CENTAVOS",
+    "20%",
+    "R$ 25",
+    "15",
+    "GOVERNO",
+    "MAGOAR",
+    "DESMORALIZADO",
+    "FALTANDO",
+    "PEDAÇO",
+    "ROUBANDO",
+    "PARA",
+    "O",
+    "BRASIL"
+  ],
+  "cold_open_split": {
+    "start": 0.00,
+    "duration": 2.67,
+    "line1": "PIX DE R$ 100...",
+    "line2": "RECEBE R$ 80",
+    "icon": "pix",
+    "extract_bw_at_sec": 24.0,
+    "bw_crop": "crop=640:640:820:40,scale=800:800"
+  },
+  "cards_bw": [
+    {
+      "id": "card-editorial-bw",
+      "start": 22.55,
+      "duration": 3.35,
+      "title": "RAUL SENA • SPLIT PAYMENT",
+      "stat": "IMPOSTO NA FONTE",
+      "extract_bw_at_sec": 24.0,
+      "bw_crop": "crop=640:640:820:40,scale=800:800"
+    }
+  ],
+  "splits_broll": [
+    {
+      "id": "split-2013",
+      "start": 32.07,
+      "duration": 3.43,
+      "media_path": "references/flow-raul-sena/broll_2013.mp4",
+      "src_start": 0.50,
+      "src_end": 4.20,
+      "stat": "R$ 0,20 • 2013",
+      "credit": "ARQUIVO • O TEMPO"
+    }
+  ],
+  "brolls_fullscreen": [
+    {
+      "id": "broll-full-mercado",
+      "start": 63.30,
+      "duration": 2.10,
+      "media_path": "references/flow-raul-sena/broll_mercado_pixabay.mp4",
+      "src_start": 0.00,
+      "src_end": 2.20,
+      "ken_burns": true
+    }
+  ],
+  "callouts": [
+    {
+      "id": "callout-taxi",
+      "start": 44.95,
+      "duration": 3.85,
+      "icon": "car",
+      "left_text": "R$ 100",
+      "right_text": "-R$ 15",
+      "right_tone": "danger"
+    },
+    {
+      "id": "callout-pix",
+      "start": 51.60,
+      "duration": 3.40,
+      "icon": "pix",
+      "left_text": "R$ 100",
+      "right_text": "R$ 80",
+      "right_tone": "danger"
+    },
+    {
+      "id": "callout-bolacha",
+      "start": 63.30,
+      "duration": 4.50,
+      "icon": "bag",
+      "left_text": "R$ 3,00",
+      "right_text": "R$ 3,20",
+      "right_tone": "accent"
+    }
+  ],
+  "audio": [
+    { "id": "sfx-open-hit",    "src": "impact_bass.mp3",   "start":  0.00, "duration": 1.40, "volume": 0.32, "track": 4 },
+    { "id": "sfx-rewind-cut",  "src": "whoosh.mp3",        "start":  2.62, "duration": 0.70, "volume": 0.26, "track": 4 },
+    { "id": "sfx-card-in",     "src": "whoosh.mp3",        "start": 22.50, "duration": 0.70, "volume": 0.24, "track": 4 },
+    { "id": "sfx-2013-hit",    "src": "impact_bass.mp3",   "start": 32.05, "duration": 1.30, "volume": 0.28, "track": 4 },
+    { "id": "sfx-taxi-pop",    "src": "pop.mp3",           "start": 45.15, "duration": 0.55, "volume": 0.38, "track": 4 },
+    { "id": "sfx-pix-pop",     "src": "cash_register.mp3", "start": 52.00, "duration": 0.72, "volume": 0.20, "track": 4 },
+    { "id": "sfx-bolacha-pop", "src": "pop.mp3",           "start": 64.35, "duration": 0.55, "volume": 0.36, "track": 4 },
+    { "id": "sfx-end-punch",   "src": "impact_bass.mp3",   "start": 85.30, "duration": 1.40, "volume": 0.32, "track": 4 }
+  ],
+  "bgm": {
+    "src": "chase_loop.mp3",
+    "volume": 0.06,
+    "fade_in": 0.25,
+    "fade_out": 0.60
+  }
+}
