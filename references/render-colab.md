@@ -56,7 +56,9 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
 3. **Célula 3 — Smoke Test *(opcional, apenas na 1ª vez)*:** valida `hyperframes check` e um render vertical de 2s para confirmar que o ambiente está operacional.
 4. **Célula 4 — Worker de Render (`inbox/*.zip` → `outbox/`):**
    - Escolha `qualidade` (`delivery`, `looks` ou `draft`) e `workers` (`auto` recomendado).
-   - Processa cada `.zip` pendente em `inbox/`, gera `<slug>.mp4` e a grade de conferência `<slug>-sheet.jpg` em `outbox/` e move o `.zip` finalizado para `inbox/_done/`.
+   - Processa **a fila inteira** de `.zip` em `inbox/` numa única execução (uma autorização do Drive por runtime serve para todos os cortes). Renderiza em `/content/out` e só copia para `outbox/` o `<slug>.mp4` pronto + a grade `<slug>-sheet.jpg`, movendo o `.zip` para `inbox/_done/`.
+   - **Falha isolada:** se um corte falhar, o `.zip` vai para `inbox/_falhou/`, o erro (traceback + últimas 80 linhas do render) fica em `outbox/<slug>-ERRO.txt` e o worker **segue para o próximo**. Ao final imprime o `RESUMO` com os cortes OK e os que falharam.
+   - **Lotes:** prepare e valide (`check` + snapshots) todos os projetos localmente, coloque todos os zips no `inbox/` de uma vez e rode a Célula 4 uma vez. No T4 sem GPU de navegador, conte ~14 min por corte de ~55s em `delivery`; renderize em sequência (o runtime tem 2 CPUs, paralelo não compensa).
 5. **Célula 5 — Download + Whisper GPU *(opcional)*:** baixa trechos do YouTube e gera `transcript.json` + `transcript_lines.txt` usando GPU T4/CUDA diretamente em `outbox/<slug_saida>/`.
 
 > **Dica de sessão:** se a VM do Colab desconectar após ficar ociosa, na próxima sessão basta rodar novamente **Célula 1 → Célula 2** e depois **Célula 4**.

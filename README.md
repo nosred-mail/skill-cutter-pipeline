@@ -20,7 +20,7 @@ Você pode escolher o estilo do corte dependendo do tipo de conteúdo que quer p
 | :--- | :--- | :--- |
 | **Modo 1 — Produção em Lote** | Tirar vários cortes rápidos (20s a 65s) de uma live ou criar um compilado **TOP 5..1** | Câmera em cima + conteúdo embaixo, faixa animada estilo papel enrolando no topo, som de papel e legendas palavra por palavra. No estilo TOP, inclui ranking regressivo e cadeados que vão desbloqueando. |
 | **Modo 2 — Estilo História / Cinema (Padrão Híbrido)** | Contar uma história completa (~50s a 90s) juntando vários trechos de gameplay/live | Abertura impactante (*Cold Open*), efeito de "volta no tempo", meta na tela (`OBJETIVO:`), zoom em detalhes importantes da tela, cortes cômicos em preto e branco, zoom na câmera, trilha de fundo com efeitos sonoros, final abrupto de impacto e **capas (thumbnails `9:16` e `16:9`)**. |
-| **Modo 3 — Estilo Podcast / IRL (Editorial Alto-Contraste)** | Cortes de podcasts, entrevistas, IRL e conversas (60s a 90s) | Abertura *Cold Open* dividida 50/50 direto no gancho, alternância limpa de câmeras em tela cheia, card P&B editorial em fundo escuro sólido (`#0D0E12`), B-rolls contextuais em Split ou Tela Cheia, callouts minimalistas de ícone + número, legendas de alto contraste (`#F4EFE6` / `#FFE500` / `#FF3347`) e trilha sutil com efeitos pontuais. |
+| **Modo 3 — Estilo Podcast / IRL (Editorial Alto-Contraste)** | Cortes de podcasts, entrevistas, IRL e conversas (60s a 90s) | Abertura *Cold Open* dividida 50/50 direto no gancho, alternância limpa de câmeras em tela cheia, B-rolls contextuais em Split ou Tela Cheia, callouts minimalistas de ícone + número, legendas de alto contraste (`#F4EFE6` / `#FFE500` / `#FF3347`) e trilha sutil com efeitos pontuais. |
 
 ---
 

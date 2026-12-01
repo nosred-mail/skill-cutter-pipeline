@@ -891,8 +891,8 @@ def transcrever_palavras(video: Path, idioma: str | None = "pt", modelo: str = "
     return [{"text": w["text"], "start": w["start"], "end": w["end"]} for w in dados["words"]]
 
 
-def agrupar_legendas(palavras: list[dict], dur_total: float, max_end: float | None = None) -> list[dict]:
-    """Agrupa palavras em blocos curtos (ate 3 palavras / 19 chars), garantindo start < end estrito."""
+def agrupar_legendas(palavras: list[dict], dur_total: float, max_end: float | None = None, max_chars: int = 19, max_words: int = 3) -> list[dict]:
+    """Agrupa palavras em blocos curtos (ate `max_words` palavras / `max_chars` chars), garantindo start < end estrito."""
     if not palavras:
         return []
     teto = min(dur_total, max_end) if max_end is not None else dur_total
@@ -907,7 +907,7 @@ def agrupar_legendas(palavras: list[dict], dur_total: float, max_end: float | No
         gap = (w["start"] - prev["end"]) if prev else 0.0
         punct = prev["text"].endswith((".", "!", "?")) if prev else False
         len_atual = sum(len(x["text"]) + 1 for x in atual)
-        if atual and (len(atual) >= 3 or gap > 0.50 or punct or len_atual + len(w["text"]) > 19):
+        if atual and (len(atual) >= max_words or gap > 0.50 or punct or len_atual + len(w["text"]) > max_chars):
             grupos_raw.append(atual)
             atual = []
         atual.append(w)
@@ -3193,6 +3193,7 @@ def _escrever_subcomposicoes_editorial(
     captions_groups: list[dict],
     captions_dur: float,
     captions_y: int,
+    caption_style: dict | None = None,
 ) -> list[str]:
     comp_dir.mkdir(parents=True, exist_ok=True)
     hosts: list[str] = []
@@ -3721,6 +3722,8 @@ def _escrever_subcomposicoes_editorial(
 
     # 6. Legendas Palavra por Palavra (#FFE500 ativo, #FF3347 critico)
     cap_json = json.dumps(captions_groups, ensure_ascii=False)
+    cap_font = int((caption_style or {}).get("font_size", 68))
+    emoji_px = int((caption_style or {}).get("emoji_size", 104))
     cap_html = f"""<template>
   <style>
     @font-face {{
@@ -3730,11 +3733,12 @@ def _escrever_subcomposicoes_editorial(
       font-style: normal;
     }}
     #root {{ position: absolute; inset: 0; pointer-events: none; }}
-    #captions-layer {{ position: absolute; left: 150px; top: {captions_y}px; width: 780px; transform: translateY(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 30px; text-align: center; pointer-events: none; }}
-    .cap-word {{ display: inline-block; font-family: 'MontserratClipper', sans-serif; font-size: 50px; font-weight: 800; line-height: 1.08; text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; color: var(--color-ink, #F4EFE6); -webkit-text-stroke: 7px #090909; paint-order: stroke fill; text-shadow: 0 4px 10px rgba(0,0,0,0.85); }}
-    .cap-word.active {{ color: var(--color-accent, #FFE500); transform: scale(1.11); -webkit-text-stroke: 8px #090909; text-shadow: 0 5px 14px rgba(0,0,0,0.92); }}
-    .cap-word.red {{ color: #FF7885; }}
-    .cap-word.red.active {{ color: #FF8A96; transform: scale(1.14); }}
+    #captions-layer {{ position: absolute; left: 150px; top: {captions_y}px; width: 780px; transform: translateY(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 30px 22px; text-align: center; pointer-events: none; }}
+    .cap-word {{ position: relative; display: inline-block; font-family: 'MontserratClipper', sans-serif; font-size: {cap_font}px; font-weight: 800; line-height: 1.12; text-transform: uppercase; letter-spacing: 0.01em; white-space: nowrap; padding: 2px 14px; border-radius: 16px; color: var(--color-ink, #F4EFE6); -webkit-text-stroke: 9px #090909; paint-order: stroke fill; text-shadow: 0 5px 12px rgba(0,0,0,0.9); }}
+    .cap-word.active {{ color: #0D0E12; background: var(--color-accent, #FFE500); -webkit-text-stroke: 0; text-shadow: none; transform: rotate(-2.5deg) scale(1.14); box-shadow: 0 8px 22px rgba(0,0,0,0.6); }}
+    .cap-word.red {{ color: #FF6B78; }}
+    .cap-word.red.active {{ color: #FFFFFF; background: #FF3347; transform: rotate(-2.5deg) scale(1.18); }}
+    .cap-emoji {{ position: absolute; left: 50%; bottom: 100%; width: {emoji_px}px; height: {emoji_px}px; margin-bottom: 6px; transform-origin: 50% 100%; font-size: {emoji_px}px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55)); }}
   </style>
   <div id="root" data-composition-id="captions" data-width="1080" data-height="1920">
     <div id="captions-layer" class="clip" data-start="0" data-duration="{captions_dur:.2f}" data-layout-allow-caption-zone data-layout-allow-safe-zone></div>
@@ -3751,7 +3755,18 @@ def _escrever_subcomposicoes_editorial(
           const on = t >= w.start && t < w.end;
           const tone = w.tone ? ` ${{w.tone}}` : '';
           const cls = (on ? 'cap-word active' : 'cap-word') + tone;
-          return `<span class="${{cls}}" data-layout-allow-safe-zone>${{w.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</span>`;
+          let emo = '';
+          if ((w.emoji || w.emoji_text) && t >= w.start) {{
+            const k = Math.min(1, (t - w.start) / 0.22);
+            const c1 = 1.70158, c3 = c1 + 1;
+            const s = 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+            const r = (1 - k) * -14 + Math.sin(t * 5.0) * 4;
+            const tf = `transform: translateX(-50%) scale(${{(0.25 + 0.75 * s).toFixed(3)}}) rotate(${{r.toFixed(1)}}deg);`;
+            emo = w.emoji
+              ? `<img class="cap-emoji" src="${{w.emoji}}" alt="" style="${{tf}}">`
+              : `<span class="cap-emoji" style="${{tf}}">${{w.emoji_text}}</span>`;
+          }}
+          return `<span class="${{cls}}" data-layout-allow-safe-zone>${{emo}}${{w.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</span>`;
         }}).join('');
       }}
       const tl = gsap.timeline({{ paused: true }});
@@ -3942,6 +3957,59 @@ def _resolver_janela_editorial(item: dict, meta_clips: list[dict], total_dur: fl
     return st, dur
 
 
+def _baixar_twemoji(emoji: str, dest_dir: Path) -> str | None:
+    """Baixa o SVG Twemoji do emoji para dest_dir e devolve o nome do arquivo (ou None)."""
+    import urllib.request
+    cps = [f"{ord(ch):x}" for ch in emoji]
+    tentativas = ["-".join(c for c in cps if c != "fe0f"), "-".join(cps)]
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for code in dict.fromkeys(tentativas):
+        if not code:
+            continue
+        dest = dest_dir / f"{code}.svg"
+        if dest.exists() and dest.stat().st_size > 0:
+            return dest.name
+        url = f"https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/{code}.svg"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            data = urllib.request.urlopen(req, timeout=20).read()
+            if data.lstrip().startswith(b"<svg"):
+                dest.write_bytes(data)
+                return dest.name
+        except Exception:
+            continue
+    return None
+
+
+def _aplicar_emojis_legenda(caption_groups: list[dict], cues: list[dict], meta_clips: list[dict], total_dur: float, assets_dir: Path) -> None:
+    """Marca palavras das legendas com um emoji exibido acima da palavra a partir do momento em que e falada.
+
+    Cada cue: {"word": "SONEGA", "emoji": "...", "src_at"?: 11.2}. Sem src_at usa a primeira ocorrencia.
+    """
+    todas = [(g, w) for g in caption_groups for w in g.get("words", [])]
+    emoji_dir = assets_dir / "emoji"
+    for cue in cues:
+        alvo = _norm_token_editorial(str(cue.get("word", "")))
+        emo = str(cue.get("emoji", "")).strip()
+        if not alvo or not emo:
+            continue
+        cands = [(g, w) for g, w in todas if _norm_token_editorial(w["text"]) == alvo and not w.get("emoji")]
+        if not cands:
+            print(f"[editorial] AVISO: palavra de emoji nao encontrada nas legendas: {cue.get('word')}", file=sys.stderr)
+            continue
+        if cue.get("src_at") is not None:
+            tl_t = _resolver_tempo_src_para_tl(hms_para_segundos(cue["src_at"]), meta_clips, total_dur)
+            g, w = min(cands, key=lambda gw: abs(gw[1]["start"] - tl_t))
+        else:
+            g, w = cands[0]
+        nome = _baixar_twemoji(emo, emoji_dir)
+        if nome:
+            w["emoji"] = f"assets/emoji/{nome}"
+        else:
+            w["emoji_text"] = emo
+            print(f"[editorial] AVISO: Twemoji indisponivel para {emo!r}; usando fonte do sistema.", file=sys.stderr)
+
+
 def _emitir_micro_zoom_tweens(
     cid: str,
     tl_start: float,
@@ -3949,8 +4017,14 @@ def _emitir_micro_zoom_tweens(
     base_scale: float,
     motion_end_t: float,
     cues: list[dict],
+    sfx_events: list[dict] | None = None,
 ) -> list[str]:
-    """Gera tweens GSAP deterministas e nao-sobrepostos de micro zoom-in/zoom-out em #cid."""
+    """Gera tweens GSAP deterministas e nao-sobrepostos de micro zoom em #cid.
+
+    Tipo padrao `sensor`: corte seco para um plano mais fechado no rosto (como trocar para um
+    segundo sensor/lente), segura `hold_dur` e corta seco de volta. Cada corte registra um evento
+    em `sfx_events` para o som de obturador.
+    """
     if not cues or tl_dur < 0.35:
         return []
     seg_end = tl_start + tl_dur - 0.02
@@ -3963,10 +4037,31 @@ def _emitir_micro_zoom_tweens(
         st = max(cur_t, float(cue["_tl_start"]))
         if st >= seg_end - 0.14:
             break
-        kind = str(cue.get("type", "pulse")).lower()
+        kind = str(cue.get("type", "sensor")).lower()
+        # Zoom "troca de sensor" e o padrao: pulse/punch/in_out viram corte seco para o plano
+        # fechado e corte seco de volta (sem ease). Use "smooth": true para o tween antigo.
+        if kind in ("pulse", "punch", "in_out") and not cue.get("smooth"):
+            kind = "sensor"
         imm = ", immediateRender: false" if st > tl_start + 0.01 else ""
 
-        if kind in ("pulse", "punch", "in_out"):
+        if kind == "sensor":
+            peak = float(cue.get("scale", cue.get("peak", 1.30)))
+            hold_d = float(cue.get("hold_dur", cue.get("hold", 1.60)))
+            t_back = round(st + hold_d, 2)
+            tweens.append(f"tlMain.set('#{cid}', {{ scale: {peak:.3f} }}, {st:.2f});")
+            if sfx_events is not None and cue.get("sfx", True):
+                sfx_events.append({"t": st, "kind": "in", "volume": cue.get("sfx_volume")})
+            if t_back < seg_end - 0.20:
+                tweens.append(f"tlMain.set('#{cid}', {{ scale: {base_scale:.3f} }}, {t_back:.2f});")
+                if sfx_events is not None and cue.get("sfx", True):
+                    sfx_events.append({"t": t_back, "kind": "out", "volume": cue.get("sfx_volume")})
+                cur_t = t_back + 0.30
+                cur_scale = base_scale
+            else:
+                # o corte de camera seguinte ja devolve o plano normal
+                cur_t = seg_end
+                cur_scale = peak
+        elif kind in ("pulse", "punch", "in_out"):
             peak = float(cue.get("scale", cue.get("peak", max(1.10, round(base_scale + 0.12, 3)))))
             in_d = float(cue.get("in_dur", cue.get("duration_in", 0.32)))
             hold_d = float(cue.get("hold_dur", cue.get("hold", 0.32)))
@@ -4364,8 +4459,25 @@ def construir_projeto_editorial(
                 mz_por_clip[seg_m["id"]].append(c)
                 break
 
+    # Janelas em que o falante nao aparece em tela cheia (B-roll fullscreen / meme blur):
+    # o zoom de sensor nao deve disparar nelas.
+    cover_windows: list[tuple[float, float]] = []
+    for ov in list(spec.get("brolls_fullscreen", [])) + [m for m in spec.get("memes", []) if m.get("mode") == "fullscreen_blur"]:
+        try:
+            o_st, o_du = _resolver_janela_editorial(dict(ov), meta_clips, total_dur)
+            cover_windows.append((o_st - 0.10, o_st + o_du + 0.10))
+        except KeyError:
+            pass
+    zoom_sfx_events: list[dict] = []
     for seg_m in meta_clips:
         cues = mz_por_clip.get(seg_m["id"], [])
+        if seg_m.get("layout") != "full":
+            # Zoom de sensor so existe em tela cheia; em tela dividida nunca dispara.
+            cues = []
+        cues = [
+            c for c in cues
+            if not any(a <= float(c["_tl_start"]) <= b or a <= float(c["_tl_start"]) + float(c.get("hold_dur", c.get("hold", 1.60))) <= b for a, b in cover_windows)
+        ]
         if cues:
             motion_tweens.extend(
                 _emitir_micro_zoom_tweens(
@@ -4375,6 +4487,7 @@ def construir_projeto_editorial(
                     seg_m["baseScale"],
                     seg_m["motionEndT"],
                     cues,
+                    sfx_events=zoom_sfx_events,
                 )
             )
         seg_m.pop("_localMicroZooms", None)
@@ -4391,8 +4504,12 @@ def construir_projeto_editorial(
         )
         cold_open_out["photo_rel"] = "assets/cold_open_bw.png"
 
+    # Card editorial P&B (tela escura + foto + titulo) REMOVIDO do Modo 3 a pedido do usuario:
+    # quebra o ritmo do corte. Qualquer `cards_bw` no spec e ignorado.
     cards_out: list[dict] = []
-    for idx, c in enumerate(spec.get("cards_bw", [])):
+    if spec.get("cards_bw"):
+        print("[editorial] AVISO: `cards_bw` foi removido do Modo 3 e sera ignorado.", file=sys.stderr)
+    for idx, c in enumerate([]):
         item = dict(c)
         c_st, c_dur = _resolver_janela_editorial(item, meta_clips, total_dur)
         item["start"] = c_st
@@ -4519,13 +4636,21 @@ def construir_projeto_editorial(
 
         remapped_words.sort(key=lambda x: x["start"])
 
-        caption_groups = agrupar_legendas(remapped_words, total_dur, max_end=max(0.2, total_dur - 0.10))
+        cap_style = spec.get("caption_style", {}) if isinstance(spec.get("caption_style"), dict) else {}
+        caption_groups = agrupar_legendas(
+            remapped_words, total_dur, max_end=max(0.2, total_dur - 0.10),
+            max_chars=int(cap_style.get("max_chars", 14)), max_words=int(cap_style.get("max_words", 3)),
+        )
         red_norm = {_norm_token_editorial(rw) for rw in spec.get("red_words", []) if _norm_token_editorial(rw)}
         if red_norm:
             for grp in caption_groups:
                 for w in grp.get("words", []):
                     if _norm_token_editorial(w["text"]) in red_norm:
                         w["tone"] = "red"
+
+    # 5B. Emojis acima de algumas palavras de destaque (Twemoji SVG baixado no build -> render deterministico)
+    if spec.get("caption_emojis"):
+        _aplicar_emojis_legenda(caption_groups, spec["caption_emojis"], meta_clips, total_dur, assets_dir)
 
     (proj_dir / "timeline_meta.json").write_text(
         json.dumps({"clips": meta_clips, "captions": caption_groups, "pause_stats": pause_stats}, ensure_ascii=False, indent=2),
@@ -4560,6 +4685,7 @@ def construir_projeto_editorial(
         captions_groups=caption_groups,
         captions_dur=total_dur,
         captions_y=int(spec.get("captions_y", 1545 if is_sq else 1120)),
+        caption_style=spec.get("caption_style") if isinstance(spec.get("caption_style"), dict) else None,
         frame_cfg=frame_cfg,
     )
 
@@ -4595,6 +4721,29 @@ def construir_projeto_editorial(
             f'data-start="{st:.2f}" data-duration="{du:.2f}" data-track-index="{trk}" '
             f'data-volume="{vol:.2f}"{fi}{fo}></audio>'
         )
+
+    # 7B. Som de obturador (abre/fecha) a cada corte do zoom de sensor, bem baixo
+    zcfg = spec.get("zoom_sfx", {}) if isinstance(spec.get("zoom_sfx"), dict) else {}
+    if spec.get("zoom_sfx", True) is not False and zoom_sfx_events:
+        z_vol = float(zcfg.get("volume", 0.16))
+        for kind_z in ("in", "out"):
+            nome = zcfg.get(f"src_{kind_z}", f"shutter_{kind_z}.wav")
+            orig_z = SFX_DIR / nome
+            if orig_z.exists() and not (sfx_out / orig_z.name).exists():
+                shutil.copy2(orig_z, sfx_out / orig_z.name)
+        for zi, ev in enumerate(sorted(zoom_sfx_events, key=lambda e: e["t"])):
+            nome = zcfg.get(f"src_{ev['kind']}", f"shutter_{ev['kind']}.wav")
+            if not (sfx_out / nome).exists():
+                continue
+            dur_z, _, _ = medir_midia(sfx_out / nome)
+            st_z = max(0.0, float(ev["t"]) - 0.03)
+            du_z = min(dur_z, max(0.1, total_dur - st_z))
+            vol_z = float(ev["volume"]) if ev.get("volume") is not None else z_vol
+            audio_tags.append(
+                f'<audio id="sfx-shutter-{zi + 1}" class="clip" src="assets/sfx/{nome}" '
+                f'data-start="{st_z:.2f}" data-duration="{du_z:.2f}" data-track-index="6" '
+                f'data-volume="{vol_z:.2f}"></audio>'
+            )
 
     bgm_cfg = spec.get("bgm")
     if bgm_cfg:
@@ -4954,16 +5103,6 @@ def cmd_self_test(args: argparse.Namespace) -> None:
             "icon": "pix",
             "extract_bw_at_sec": 1.0,
         },
-        "cards_bw": [
-            {
-                "id": "card-editorial-bw",
-                "start": 2.60,
-                "duration": 2.60,
-                "title": "TESTE • SPLIT PAYMENT",
-                "stat": "IMPOSTO NA FONTE",
-                "extract_bw_at_sec": 5.0,
-            }
-        ],
         "splits_broll": [
             {
                 "id": "split-arquivo",

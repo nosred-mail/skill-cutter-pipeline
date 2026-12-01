@@ -8,7 +8,7 @@ description: >-
   palavra a palavra), criar cortes cinematográficos de storytelling em gameplay (Modo 2: Padrão Híbrido
   Narrativo com Cold Open, Rewind, Objetivo, HUD Callout, Dissolve, BGM/SFX, Final Abrupto e Thumbnails)
   ou editar cortes de podcasts, entrevistas, IRL e conversas de 60-90s (Modo 3: Padrão Editorial
-  Alto-Contraste com Cold Open Split 50/50, cards P&B sólidos, B-rolls contextuais e callouts minimalistas).
+  Alto-Contraste com Cold Open Split 50/50, B-rolls contextuais e callouts minimalistas).
 ---
 
 # Cutter Pipeline (Extração + 3 Modos de Edição + SEO)
@@ -32,7 +32,7 @@ Identifique primeiro **o que já existe** e **qual dos 3 modos de edição** mel
 | :--- | :--- | :--- |
 | **Modo 1 — Produção em Lote (`batch` / `batch-top`)** | Vários cortes diretos de uma live/vídeo (20–65s), corte único rápido com banner 3D enrolando + legendas palavra a palavra, ou compilado estilo `TOP N..1`. | [references/modo-lote.md](./references/modo-lote.md) |
 | **Modo 2 — Padrão Híbrido Narrativo (`hybrid`)** | Corte especial de **storytelling encadeado em gameplay** (~50–90s, estilo *Corvette Sem Gasolina*) unindo múltiplos trechos da fonte com Cold Open, volta no tempo, promessa (`OBJETIVO`), zoom de HUD, dissolve cômico, punch-in de câmera, BGM/SFX e final abrupto estilo GTA. | [references/modo-hibrido-narrativo.md](./references/modo-hibrido-narrativo.md) |
-| **Modo 3 — Padrão Editorial Alto-Contraste (`editorial`)** | Cortes de **podcasts, entrevistas, IRL e conversas (60–90s)** (estilo *Raul Sena Split Payment*): Cold Open Split 50/50 no Frame 0 sem kicker, câmeras limpas alternadas em 1080p/4K, card editorial P&B sólido (`#0D0E12`, **zero CSS grid**), B-rolls em Split 50/50 ou Tela Cheia em J-cut, callouts SVG minimalistas + número e legendas `#F4EFE6`/`#FFE500`/`#FF3347`. | [references/modo-editorial-conversas.md](./references/modo-editorial-conversas.md) |
+| **Modo 3 — Padrão Editorial Alto-Contraste (`editorial`)** | Cortes de **podcasts, entrevistas, IRL e conversas (60–90s)** (estilo *Raul Sena Split Payment*): Cold Open Split 50/50 no Frame 0 sem kicker, câmeras limpas alternadas em 1080p/4K (**sem card P&B de tela escura**, **zero CSS grid**), B-rolls curtos do YouTube com pessoas em ação (Pixabay só em último caso) em Split 50/50 ou Tela Cheia em J-cut, zoom "troca de sensor" com som de obturador (só em tela cheia), callouts SVG minimalistas + número e legendas grandes com bloco de destaque, emojis em palavras-chave e cores `#F4EFE6`/`#FFE500`/`#FF3347`. | [references/modo-editorial-conversas.md](./references/modo-editorial-conversas.md) |
 
 ---
 
@@ -72,7 +72,7 @@ Dentro de **cada subpasta gerada** (`edicao/hf_<slug>`), com `HYPERFRAMES_BROWSE
 2. **Inspeção visual obrigatória de quadros (`snapshot`):**
    - No Modo Lote: `<HF_CLI> snapshot --at 0.5,2.5,5.4,8.5`
    - No Modo Híbrido: `<HF_CLI> snapshot --at <tempos-de-cada-beat>` (gancho, volta no tempo, objetivo, HUD, dissolve, clímax e card final).
-   - No Modo Editorial: `<HF_CLI> snapshot --at <tempos-de-cada-beat>` (cold open split, trocas de câmera, card P&B, split/fullscreen B-roll, callouts minimalistas e fechamento).
+   - No Modo Editorial: `<HF_CLI> snapshot --at <tempos-de-cada-beat>` (cold open split, trocas de câmera, split/fullscreen B-roll, callouts minimalistas e fechamento).
    - **Abra e inspecione os PNGs/JPGs gerados** em `.hyperframes/artifacts/snapshots/` usando sua ferramenta de leitura de imagem para confirmar enquadramento da câmera (sem bordas cortadas), legibilidade e ausência de sobreposições.
 3. **Render final para MP4 (Local ou Nuvem via Google Colab):**
    - **Local:**
